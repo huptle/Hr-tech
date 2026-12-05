@@ -77,7 +77,7 @@ services:
           echo "Site 'frontend' already initialized.";
         else
           echo "Initializing fresh empty Huptle HRMS site...";
-          bench new-site --admin-password=${HRMS_ADMIN_PASSWORD:-admin} --db-root-username=root --db-root-password=${MARIADB_ROOT_PASSWORD:-huptle_hrms_root} --install-app erpnext --install-app hrms --set-default frontend;
+          bench new-site --admin-password=${HRMS_ADMIN_PASSWORD:-admin} --db-root-username=root --db-root-password=${MARIADB_ROOT_PASSWORD:-huptle_hrms_root} --mariadb-user-host-login-scope='%' --install-app erpnext --install-app hrms --set-default frontend;
         fi;
     volumes:
       - huptle-hrms-sites:/home/frappe/frappe-bench/sites
