@@ -1,0 +1,84 @@
+{
+ "actions": [],
+ "creation": "2026-07-29 00:00:00",
+ "doctype": "DocType",
+ "document_type": "Other",
+ "engine": "InnoDB",
+ "field_order": [
+  "default_company",
+  "hr_name",
+  "hr_title",
+  "column_break_1",
+  "probation_months",
+  "offer_validity_days",
+  "terms_section",
+  "terms_and_conditions"
+ ],
+ "fields": [
+  {
+   "fieldname": "default_company",
+   "fieldtype": "Link",
+   "label": "Default Company",
+   "options": "Company"
+  },
+  {
+   "fieldname": "hr_name",
+   "fieldtype": "Data",
+   "label": "HR Contact Name"
+  },
+  {
+   "fieldname": "hr_title",
+   "fieldtype": "Data",
+   "label": "HR Contact Title"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "probation_months",
+   "fieldtype": "Int",
+   "label": "Probation Period (months)",
+   "default": "6"
+  },
+  {
+   "fieldname": "offer_validity_days",
+   "fieldtype": "Int",
+   "label": "Offer Validity (days)",
+   "default": "7"
+  },
+  {
+   "fieldname": "terms_section",
+   "fieldtype": "Section Break",
+   "label": "Terms & Conditions"
+  },
+  {
+   "fieldname": "terms_and_conditions",
+   "fieldtype": "Small Text",
+   "label": "Terms & Conditions (one per line)",
+   "default": "This offer is contingent upon successful completion of background verification and submission of required documents.\nYou will be on probation for a period as specified above from your date of joining.\nYour employment will be governed by the company policies, rules, and regulations as amended from time to time.\nThis offer is valid for the number of days specified above from the date of this letter. Please sign and return a copy as acceptance.\nEither party may terminate employment by providing notice as per company policy."
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-07-29 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Offer Letter Generator",
+ "name": "Offer Letter Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

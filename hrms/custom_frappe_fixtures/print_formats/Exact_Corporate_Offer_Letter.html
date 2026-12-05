@@ -1,0 +1,431 @@
+<!-- Print Format for: Job Offer | Name: Exact Corporate Offer Letter -->
+
+{% set company_name = doc.company or "Huptle" %}
+{% set company_email = "accounts@Huptle.com" if "Global" in company_name else "Operations@Huptle.com" %}
+{% set is_gcs = "Global" in company_name %}
+{% set candidate_name = doc.applicant_name or doc.employee_name or "Candidate" %}
+{% set b64_circle = "" %}
+{% set b64_gcs = "" %}
+{% set uploaded_logo = frappe.db.get_value("Company", doc.company, "company_logo") if frappe else None %}
+{% if uploaded_logo %}
+    {% set logo_uri = frappe.utils.get_url(uploaded_logo) %}
+{% elif is_gcs %}
+    {% set logo_uri = "data:image/png;base64," ~ b64_gcs %}
+{% else %}
+    {% set logo_uri = "data:image/png;base64," ~ b64_circle %}
+{% endif %}
+
+
+<style>
+    @media print {
+        .page-break { page-break-after: always; }
+        body { font-family: 'Calibri', 'Segoe UI', Arial, sans-serif; color: #1e293b; font-size: 13px; line-height: 1.5; }
+    }
+    .offer-page {
+        padding: 30px 40px;
+        min-height: 950px;
+        position: relative;
+        font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+        color: #1e293b;
+        font-size: 13px;
+        line-height: 1.5;
+        background: #fff;
+    }
+    .header-table {
+        width: 100%;
+        margin-bottom: 25px;
+    }
+    .date-pill {
+        background-color: #fef08a;
+        padding: 4px 15px;
+        border-radius: 12px;
+        font-weight: bold;
+        display: inline-block;
+        font-size: 12px;
+    }
+    .highlight-box {
+        background-color: #fef9c3;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-weight: 600;
+    }
+    .detail-grid {
+        margin: 15px 0;
+        line-height: 1.8;
+    }
+    .terms-list ol {
+        padding-left: 20px;
+        margin: 0;
+    }
+    .terms-list li {
+        margin-bottom: 12px;
+        text-align: justify;
+    }
+    .annexure-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 20px 0;
+        font-size: 13px;
+    }
+    .annexure-table th, .annexure-table td {
+        border: 1px solid #475569;
+        padding: 8px 12px;
+        text-align: left;
+    }
+    .annexure-table th {
+        background-color: #cbd5e1;
+        font-weight: bold;
+        text-align: center;
+    }
+    .annexure-table td.num {
+        text-align: right;
+        font-weight: 600;
+    }
+    .footer-text {
+        position: absolute;
+        bottom: 20px;
+        left: 40px;
+        right: 40px;
+        text-align: center;
+        font-size: 11px;
+        border-top: 1px solid #e2e8f0;
+        padding-top: 8px;
+    }
+    .footer-company {
+        color: #dc2626;
+        font-weight: bold;
+    }
+    .footer-address {
+        color: #dc2626;
+    }
+</style>
+
+<!-- PAGE 1 -->
+<div class="offer-page">
+    <table class="header-table" style="width: 100%; border-collapse: collapse; margin-bottom: 25px;">
+        <tr>
+            <td style="vertical-align: top; text-align: left; width: 60%;">
+                <div style="margin-bottom: 6px;">
+                    <img src="{{ logo_uri }}" alt="{{ company_name }}" style="height: 52px; max-height: 56px; max-width: 220px; object-fit: contain; display: block;" />
+                </div>
+                <h2 style="margin:0; color:#1e3a8a; font-weight:bold; font-size: 18px;">{{ company_name }}</h2>
+            </td>
+            <td style="vertical-align: top; text-align: right; width: 40%;">
+                <span class="date-pill" style="font-size: 12.5px; font-weight: 700; padding: 6px 16px;">{{ doc.get_formatted("offer_date") or frappe.utils.today() }}</span>
+            </td>
+        </tr>
+    </table>
+
+    <div style="margin-bottom: 15px;">
+        <p style="margin:0;"><strong>Mr. {{ candidate_name }},</strong></p>
+        <p style="margin:0;">{{ doc.address_display or 'Vill: Nawadih, Post: Sikharia, Bihar - 821310' }}</p>
+    </div>
+
+    <p style="margin-top: 15px;">Dear <strong>Mr. {{ candidate_name }}</strong></p>
+
+    <div class="detail-grid">
+        <p style="margin:3px 0;">Position Offered : <span class="highlight-box">{{ doc.designation or 'Operator' }}</span></p>
+        {% set raw_ctc = (doc.custom_ctc or 304704) | float %}
+        {% set ann_ctc = raw_ctc if raw_ctc > 60000 else (raw_ctc * 12) %}
+        {% set m_ctc = (ann_ctc / 12) | round(0) %}
+        <p style="margin:3px 0;">Cost to company : <span class="highlight-box">₹ {{ "{:,.0f}".format(ann_ctc) }} Per Annum (₹ {{ "{:,.0f}".format(m_ctc) }} Per Month)</span></p>
+        <p style="margin:3px 0;">Date of Joining : <span class="highlight-box">{{ doc.get_formatted("offer_date") or '05-Aug-2026' }}</span></p>
+        <p style="margin:3px 0;">Regional Location : <span class="highlight-box">{{ doc.custom_region or 'Kanpur' }}</span></p>
+        <p style="margin:3px 0;">Place of work : <span class="highlight-box">{{ doc.custom_place_of_work or 'Kanpur' }}</span></p>
+    </div>
+
+    <p>We have been entrusted with the contract of provision of Manpower at <strong>{{ doc.custom_client or doc.company }}</strong>. This Letter of Service Engagement is extended based on your technical proficiency, qualification, skills, and work-related experience that you have declared to possess as per the information or documents furnished by you.</p>
+
+    <p>Please return the signed copy of the Letter of Service Engagement to the undersigned, indicating your acceptance, no later than 5 days from the issuance date. The acceptance of this Letter of Service Engagement will not result in any contract or obligation or liability upon the Company.</p>
+
+    <p>This information is given to you because of the temporary nature of the assignment. Your terms of contract would be governed therefore, under the following conditions.</p>
+
+    <p>Further to our discussion with you, we are pleased to offer you a job opportunity with us. The terms and conditions of your job offer have been detailed below:</p>
+
+    <h4 style="margin: 15px 0 10px; text-decoration: underline;">GENERAL TERMS & CONDITIONS</h4>
+
+    <div class="terms-list">
+        <ol>
+            <li>You will be appointed as <strong>{{ doc.designation or 'Operator' }}</strong> and your contract of appointment will commence from <span class="highlight-box">{{ doc.get_formatted("offer_date") or '05-Aug-2026' }}</span>.</li>
+            <li>During your engagement period you shall be entitled to remuneration of <span class="highlight-box">INR {{ doc.custom_monthly_remuneration or '25392' }}/-</span> per month. For details, Please refer Annexure-A appended to this letter.</li>
+            <li>Statutory benefits such as Provident Fund (PF) & Employee State Insurance (ESI) etc. shall apply as per eligibility and its deductions shall be made from your remuneration accordingly.</li>
+            <li>Employment as per this offer is subject to your being medically fit and your consolidated pay is inclusive of your medical expenses/treatment etc. and there is no separate payment that will be entertained for your medical expenses if any.</li>
+            <li>The particulars furnished by you in your application & resume are correct. In case the said particulars are found to be incorrect or that you have concealed or withheld some other relevant facts, the engagement with the company will stand terminated / cancelled without any notice.</li>
+            <li>You are required not to divulge, communicate or pass on any information in any aspect of the company or principal to any one not employed by the company. Indulgence in such activity shall render you liable for termination with immediate effect notwithstanding any other terms mentioned in this engagement letter including the fixed period of engagement. All clauses mentioned in Confidentiality shall apply to you during your services with the company & select clauses shall also apply, post separation from the Company.</li>
+        </ol>
+    </div>
+
+    <div class="footer-text">
+        <div class="footer-company">{{ company_name }}</div>
+        <div class="footer-address">Office: Urbtech Trade Centre, Unit ??? C 532 & 533, 5th Floor, Sec 132, Noida. Email: {{ company_email }}</div>
+    </div>
+</div>
+
+<div class="page-break"></div>
+
+<!-- PAGE 2 -->
+<div class="offer-page">
+    <table class="header-table" style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
+        <tr>
+            <td style="vertical-align: middle; text-align: left;">
+                <img src="{{ logo_uri }}" alt="{{ company_name }}" style="height: 40px; max-height: 42px; max-width: 160px; object-fit: contain; vertical-align: middle; margin-right: 10px; display: inline-block;" />
+                <span style="margin:0; color:#1e3a8a; font-weight:bold; font-size: 16px; vertical-align: middle;">{{ company_name }}</span>
+            </td>
+        </tr>
+    </table>
+
+    <div class="terms-list">
+        <ol start="7">
+            <li>You are required to deal with the company's money, material, equipment, documents, and any other property with utmost honesty and professional ethics. If you are found guilty at any point of time of moral turpitude or dishonesty in dealing with the property of the company or of theft or of misappropriation regardless of the value involved, your engagement shall be terminated with immediate effect notwithstanding any other terms & conditions mentioned in this letter.</li>
+            <li>You are required not to engage yourself in any other gainful commercial employment, business or activity, part time or full time, directly or indirectly simultaneously as long as you are engaged with {{ company_name }} or engage yourself directly or indirectly in any other profitable business connected with the dealing or activity of the company in any way. Any action to the contrary shall render your engagement liable for termination notwithstanding any other condition in this letter.</li>
+            <li>Your engagement is liable to be terminated without assigning any reason. In the event of your resignation or termination of engagement, either side will have to give one month notice or remuneration in lieu thereof.</li>
+            <li>You shall ensure that any change in the residential address given by you at the time of employment is intimated at once. Any failure to ensure updating this information will be viewed seriously. Letters sent to the address furnished by you will be treated as proper service of any communication meant for you.</li>
+            <li>You will be governed by the rules and regulations of the establishment in force from time to time. You will also be subject to rules of the establishment where you are assigned to work.</li>
+            <li>The company will expect you to work with high standard of initiative, efficiency, loyalty & economy.</li>
+            <li>Though you have been engaged to a specific position, the company reserves the right to send you on deputation/transfer/assignment to any of the company or client sites in India or abroad.</li>
+            <li>In the light of the above, you are requested to submit all Mandatory Documents as stated in Annexure-B.</li>
+            <li>Your joining is subject to successful registration of PF and ESI or else your joining will stand revoke without any notice. Ensure PF and ESI registration with {{ company_name }} on the joining itself.</li>
+            <li>The Company does not provide accommodation facilities. Any accommodation arrangements shall be the sole responsibility of the employee.</li>
+        </ol>
+    </div>
+
+    <p style="margin-top: 30px;">You are requested to sign and return the copy of this letter in token of acceptance and agreement, without any reservation.</p>
+
+    <div style="margin-top: 40px;">
+        <p style="margin:0;"><strong>Yours Sincerely,</strong></p>
+        <p style="margin:0;"><strong>For {{ company_name }}.,</strong></p>
+        <br><br><br>
+        <p style="margin:0;">_______________________________</p>
+        <p style="margin:0;"><strong>Authorized Signature</strong></p>
+    </div>
+
+    <div class="footer-text">
+        <div class="footer-company">{{ company_name }}</div>
+        <div class="footer-address">Office: Urbtech Trade Centre, Unit ??? C 532 & 533, 5th Floor, Sec 132, Noida. Email: {{ company_email }}</div>
+    </div>
+</div>
+
+<div class="page-break"></div>
+
+<!-- PAGE 3: ANNEXURE A -->
+<div class="offer-page">
+    <table class="header-table" style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
+        <tr>
+            <td style="vertical-align: middle; text-align: left;">
+                <img src="{{ logo_uri }}" alt="{{ company_name }}" style="height: 40px; max-height: 42px; max-width: 160px; object-fit: contain; vertical-align: middle; margin-right: 10px; display: inline-block;" />
+                <span style="margin:0; color:#1e3a8a; font-weight:bold; font-size: 16px; vertical-align: middle;">{{ company_name }}</span>
+            </td>
+        </tr>
+    </table>
+
+    <h3 style="text-align: center; margin-bottom: 20px; text-decoration: underline;">Annexure - A</h3>
+
+            <table class="annexure-table">
+        <tr>
+            <th colspan="4" style="text-align: center; font-size: 14px; background: #1e3a8a; color: white;">Annexure: Compensation Details</th>
+        </tr>
+        <tr>
+            <td style="width: 28%;"><strong>Employee Code</strong></td>
+            <td colspan="3">-</td>
+        </tr>
+        <tr>
+            <td><strong>Name of Appointee</strong></td>
+            <td colspan="3" style="font-weight:bold;">Mr. {{ candidate_name }}</td>
+        </tr>
+        <tr>
+            <td><strong>Designation</strong></td>
+            <td colspan="3" style="font-weight:bold;">{{ doc.designation or 'Sr. Accountant' }}</td>
+        </tr>
+        <tr>
+            <td><strong>Grade / Category</strong></td>
+            <td colspan="3">{{ doc.custom_category or '-' }}</td>
+        </tr>
+        <tr>
+            <td><strong>Date of Joining (DOJ)</strong></td>
+            <td colspan="3">{{ doc.get_formatted("offer_date") or frappe.utils.today() }}</td>
+        </tr>
+        <tr style="background:#e2e8f0; font-weight:bold;">
+            <th style="width: 44%;">Salary Structure</th>
+            <th style="width: 16%; text-align: center;">Payable</th>
+            <th style="width: 20%; text-align: right;">Monthly (INR)</th>
+            <th style="width: 20%; text-align: right;">Annually (INR)</th>
+        </tr>
+        {# Dynamic / User-customized calculations matching Salary Compensation Excel #}
+        {% set m_gross = (doc.custom_gross_salary or doc.custom_monthly_remuneration or ((doc.custom_ctc or 384000) / 12)) | float %}
+        {% if doc.custom_basic and doc.custom_basic > 0 %}
+            {% set m_basic = (doc.custom_basic or 0) | round(0) %}
+            {% set m_hra = (doc.custom_hra or 0) | round(0) %}
+            {% set m_bonus = (doc.custom_bonus or 0) | round(0) %}
+            {% set m_conv = (doc.custom_conveyance or 0) | round(0) %}
+            {% set m_other = (doc.custom_other_allowances or 0) | round(0) %}
+            {% set m_gross = (doc.custom_gross_salary or (m_basic + m_hra + m_bonus + m_conv + m_other)) | round(0) %}
+            {% set m_pf_er = (doc.custom_pf_employer or 0) | round(0) %}
+            {% set m_esi_er = (doc.custom_esi_employer or 0) | round(0) %}
+            {% set m_gratuity = (doc.custom_gratuity or 0) | round(0) %}
+            {% set m_medical = (doc.custom_medical if doc.custom_medical is not none and doc.custom_medical != '' else 2000) | round(0) %}
+            {% set m_fixed_comp = (doc.custom_fixed_compensation or (m_gross + m_pf_er + m_esi_er + m_gratuity + m_medical)) | round(0) %}
+            {% set m_ctc = (doc.custom_ctc / 12 if doc.custom_ctc else m_fixed_comp) | round(0) %}
+            {% set ann_ctc = (doc.custom_ctc or (m_fixed_comp * 12)) | round(0) %}
+            {% set m_take_home = (doc.custom_net_salary or (m_gross - m_pf_er - m_gratuity - m_esi_er)) | round(0) %}
+        {% else %}
+            {% set m_basic = (m_gross * 0.50) | round(0) %}
+            {% set m_hra = (m_basic * 0.50) | round(0) %}
+            {% set m_bonus = ((8.33 * m_basic) / 100) | round(0) %}
+            {% set m_conv = (m_basic * 0.10) | round(0) %}
+            {% set m_other = (m_gross - m_bonus - m_conv - (m_basic + m_hra)) | round(0) %}
+            {% set pf_wage = m_basic if m_basic <= 25000 else 25000 %}
+            {% set m_pf_er = (pf_wage * 0.12) | round(0) %}
+            {% set m_esi_er = 0 if m_gross > 21000 else ((m_gross * 0.04) | round(0)) %}
+            {% set m_gratuity = ((4.81 * m_basic) / 100) | round(0) %}
+            {% set m_medical = 2000 %}
+            {% set m_fixed_comp = (m_gross + m_pf_er + m_esi_er + m_gratuity + m_medical) | round(0) %}
+            {% set m_ctc = m_fixed_comp %}
+            {% set ann_ctc = (m_fixed_comp * 12) | round(0) %}
+            {% set m_take_home = (m_gross - m_pf_er - m_gratuity - m_esi_er) | round(0) %}
+        {% endif %}
+
+        {% set a_basic = m_basic * 12 %}
+        {% set a_hra = m_hra * 12 %}
+        {% set a_bonus = m_bonus * 12 %}
+        {% set a_conv = m_conv * 12 %}
+        {% set a_other = m_other * 12 %}
+        {% set a_gross = m_gross * 12 %}
+        {% set a_pf_er = m_pf_er * 12 %}
+        {% set a_esi_er = m_esi_er * 12 %}
+        {% set a_gratuity = m_gratuity * 12 %}
+        {% set a_medical = m_medical * 12 %}
+        {% set a_fixed_comp = m_fixed_comp * 12 %}
+        {% set a_take_home = m_take_home * 12 %}
+
+        <tr>
+            <td>Basic</td>
+            <td style="text-align:center;">Monthly</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_basic) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(a_basic) }}</td>
+        </tr>
+        <tr>
+            <td>HRA</td>
+            <td style="text-align:center;">Monthly</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_hra) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(a_hra) }}</td>
+        </tr>
+        <tr>
+            <td>Bonus</td>
+            <td style="text-align:center;">Monthly</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_bonus) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(a_bonus) }}</td>
+        </tr>
+        <tr>
+            <td>Conveyance Allowance</td>
+            <td style="text-align:center;">Monthly</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_conv) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(a_conv) }}</td>
+        </tr>
+        <tr>
+            <td>Other Allowance</td>
+            <td style="text-align:center;">Monthly</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_other) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(a_other) }}</td>
+        </tr>
+        <tr style="background:#bfdbfe; font-weight:bold;">
+            <td>Total Gross</td>
+            <td style="text-align:center;">Monthly</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_gross) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(a_gross) }}</td>
+        </tr>
+        <tr>
+            <td>Employer PF Contribution</td>
+            <td style="text-align:center;">Monthly</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_pf_er) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(a_pf_er) }}</td>
+        </tr>
+        <tr>
+            <td>Employees & Employer ESI Contribution (4%)</td>
+            <td style="text-align:center;">Monthly</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_esi_er) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(a_esi_er) }}</td>
+        </tr>
+        <tr>
+            <td>Gratuity</td>
+            <td style="text-align:center;">Monthly</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_gratuity) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(a_gratuity) }}</td>
+        </tr>
+        <tr>
+            <td>Medical</td>
+            <td style="text-align:center;">Monthly</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_medical) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(a_medical) }}</td>
+        </tr>
+        <tr style="background:#fed7aa; font-weight:bold;">
+            <td>Fixed Compensation (A)</td>
+            <td style="text-align:center;">Monthly</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_fixed_comp) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(a_fixed_comp) }}</td>
+        </tr>
+        <tr style="background:#fef08a; font-weight:800; font-size:13.5px; color:#854d0e;">
+            <td>Total Cost to Company (CTC)</td>
+            <td style="text-align:center;">Annual</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_fixed_comp) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(ann_ctc) }}</td>
+        </tr>
+        <tr style="background:#bbf7d0; font-weight:bold; color:#166534;">
+            <td>Take Home (Exclusive of TDS)</td>
+            <td style="text-align:center;">Monthly</td>
+            <td class="num">₹ {{ "{:,.0f}".format(m_take_home) }}</td>
+            <td class="num">₹ {{ "{:,.0f}".format(a_take_home) }}</td>
+        </tr>
+    </table>
+
+    <table style="width: 100%; margin-top: 10px; font-size: 12px; border-collapse: collapse;">
+        <tr>
+            <td style="padding: 4px 8px; background: #f8fafc; border: 1px solid #e2e8f0; width: 50%;"><strong>Probation:</strong> {{ doc.custom_probation or '6 Months' }}</td>
+            <td style="padding: 4px 8px; background: #f8fafc; border: 1px solid #e2e8f0; width: 50%; text-align: right;"><strong>Notice Period:</strong> {{ doc.custom_notice_period or '1 Month' }}</td>
+        </tr>
+    </table>
+
+    <div style="font-size: 11px; color: #475569; margin-top: 12px; line-height: 1.5;">
+        <p style="margin:2px 0;">* Note: Gratuity shall be payable as per Gratuity Act 1972, Tax shall be deducted as per Income Tax Act, 1961.</p>
+        <p style="margin:2px 0;">** PF ceiling limit is 25000/- Basic. Statutory Bonus / Exgratia payable based on statutory regulations.</p>
+        <p style="margin:2px 0;">*** Compensation related information is strictly confidential between the employee and the Company.</p>
+    </div>
+
+    <div class="footer-text">
+        <div class="footer-company">{{ company_name }}</div>
+        <div class="footer-address">Office: Urbtech Trade Centre, Unit ??? C 532 & 533, 5th Floor, Sec 132, Noida. Email: {{ company_email }}</div>
+    </div>
+</div>
+
+<div class="page-break"></div>
+
+<!-- PAGE 4: ANNEXURE B -->
+<div class="offer-page">
+    <table class="header-table" style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
+        <tr>
+            <td style="vertical-align: middle; text-align: left;">
+                <img src="{{ logo_uri }}" alt="{{ company_name }}" style="height: 40px; max-height: 42px; max-width: 160px; object-fit: contain; vertical-align: middle; margin-right: 10px; display: inline-block;" />
+                <span style="margin:0; color:#1e3a8a; font-weight:bold; font-size: 16px; vertical-align: middle;">{{ company_name }}</span>
+            </td>
+        </tr>
+    </table>
+
+    <h3 style="text-align: center; margin-bottom: 25px; text-decoration: underline;">Annexure - B</h3>
+
+    <h4 style="text-align: center; margin-bottom: 30px; letter-spacing: 0.5px;">DOCUMENTS TO BE SUBMITTED ON YOUR FIRST DAY</h4>
+
+    <div style="font-size: 14px; line-height: 2.2; margin-left: 40px;">
+        <p style="margin:5px 0;">1. Application form duly filled</p>
+        <p style="margin:5px 0;">2. Aadhar Card and PAN Card</p>
+        <p style="margin:5px 0;">3. All Education - Mark sheets and Degree certificate</p>
+        <p style="margin:5px 0;">4. Passport size photograph</p>
+        <p style="margin:5px 0;">5. Permanent and current Address Proofs</p>
+        <p style="margin:5px 0;">6. Relieving letter from last employer</p>
+        <p style="margin:5px 0;">7. Last 3 months salary slips</p>
+        <p style="margin:5px 0;">8. Cancelled cheque or bank statement (First sheet) or pass book (First sheet)</p>
+    </div>
+
+    <div class="footer-text">
+        <div class="footer-company">{{ company_name }}</div>
+        <div class="footer-address">Office: Urbtech Trade Centre, Unit ??? C 532 & 533, 5th Floor, Sec 132, Noida. Email: {{ company_email }}</div>
+    </div>
+</div>

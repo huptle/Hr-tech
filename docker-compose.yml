@@ -30,6 +30,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
+      NEXT_PUBLIC_HRMS_URL: ${NEXT_PUBLIC_HRMS_URL:-http://187.127.133.225:8091}
+      HRMS_INTERNAL_URL: ${HRMS_INTERNAL_URL:-http://187.127.133.225:8091}
     # With Caddy on the host, set APP_BIND=127.0.0.1 in .env so ports are not public.
     ports:
       - "${APP_BIND:-0.0.0.0}:${APP_PORT:-3000}:3000"
@@ -47,6 +49,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
+      NEXT_PUBLIC_HRMS_URL: ${NEXT_PUBLIC_HRMS_URL:-http://187.127.133.225:8091}
+      HRMS_INTERNAL_URL: ${HRMS_INTERNAL_URL:-http://187.127.133.225:8091}
       HR_PORTAL_INTERNAL_URL: http://app:3000
     ports:
       - "${APP_BIND:-0.0.0.0}:${APPLY_PORT:-3002}:3000"
@@ -69,6 +73,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
+      NEXT_PUBLIC_HRMS_URL: ${NEXT_PUBLIC_HRMS_URL:-http://187.127.133.225:8091}
+      HRMS_INTERNAL_URL: ${HRMS_INTERNAL_URL:-http://187.127.133.225:8091}
       HR_PORTAL_INTERNAL_URL: http://app-build:3000
     ports:
       - "${APPLY_PORT:-3002}:3000"

@@ -1,0 +1,18 @@
+[project]
+name = "offer_letter_generator"
+authors = [
+    { name = "Aaryan Gupta", email = "aaryangupta2201@gmail.com"}
+]
+description = "Generate and send candidate offer letters from within ERPNext"
+requires-python = ">=3.10"
+readme = "README.md"
+dynamic = ["version"]
+dependencies = []
+
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=17.0.0-dev,<18.0.0"
+erpnext = ">=16.0.0-dev,<17.0.0"

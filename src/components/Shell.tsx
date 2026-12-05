@@ -19,6 +19,7 @@ import {
   Handshake,
   Coins,
   ShieldCheck,
+  Building2,
 } from 'lucide-react';
 import { signOut } from '@/app/actions/auth';
 import { ThemeToggle } from './theme-toggle';
@@ -126,6 +127,7 @@ export function Shell({
     pathname.startsWith('/schedule') ? 'Interviews / Schedule' :
     pathname.startsWith('/shortlist') ? 'Interviews / Pipeline' :
     pathname.startsWith('/templates') ? 'Templates' :
+    pathname.startsWith('/hrms') ? 'HRMS & Payroll' :
     pathname.startsWith('/reports') ? 'Reports' :
     pathname.startsWith('/profile') ? 'Profile' :
     'Overview';
@@ -166,6 +168,7 @@ export function Shell({
                   <SideNavItem icon={Users} label="Pipeline" href="/shortlist" active={isActive(pathname, '/shortlist')} />
                   <SideNavItem icon={Calendar} label="Schedule" href="/schedule" active={isActive(pathname, '/schedule')} />
                   <SideNavItem icon={Mail} label="Templates" href="/templates" active={isActive(pathname, '/templates')} />
+                  <SideNavItem icon={Building2} label="HR Desk & Payroll" href="/hrms" active={isActive(pathname, '/hrms')} badge="HRMS" />
                   <SideNavItem icon={FileText} label="Reports" href="/reports" active={isActive(pathname, '/reports')} />
 
                   {user.isAdmin && (

@@ -1,0 +1,411 @@
+<!-- Print Format for: Job Offer | Name: Exact Corporate Appointment Letter -->
+{% set company_name = doc.company or "Huptle" %}
+{% set company_email = "accounts@Huptle.com" if "Global" in company_name else "Operations@Huptle.com" %}
+{% set is_gcs = "Global" in company_name %}
+{% set candidate_name = doc.applicant_name or doc.employee_name or "Candidate" %}
+{% set b64_circle = "" %}
+{% set b64_gcs = "" %}
+{% set uploaded_logo = frappe.db.get_value("Company", doc.company, "company_logo") if frappe else None %}
+{% if uploaded_logo %}
+    {% set logo_uri = frappe.utils.get_url(uploaded_logo) %}
+{% elif is_gcs %}
+    {% set logo_uri = "data:image/png;base64," ~ b64_gcs %}
+{% else %}
+    {% set logo_uri = "data:image/png;base64," ~ b64_circle %}
+{% endif %}
+
+
+<style>
+    @media print {
+        .page-break { page-break-after: always; height: 0; margin: 0; padding: 0; border: 0; }
+        body { font-family: 'Calibri', 'Segoe UI', Arial, sans-serif; color: #1e293b; font-size: 12.5px; line-height: 1.45; }
+    }
+    .offer-page {
+        padding: 12px 30px;
+        position: relative;
+        font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+        color: #1e293b;
+        font-size: 12px;
+        line-height: 1.4;
+        background: #fff;
+    }
+    .page-break {
+        page-break-after: always;
+        height: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+    .header-table {
+        width: 100%;
+        margin-bottom: 20px;
+    }
+    .date-pill {
+        background-color: #dbeafe;
+        color: #1e40af;
+        padding: 4px 15px;
+        border-radius: 12px;
+        font-weight: bold;
+        display: inline-block;
+        font-size: 12px;
+        border: 1px solid #bfdbfe;
+    }
+    .highlight-box {
+        background-color: #eff6ff;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-weight: 600;
+        color: #1d4ed8;
+    }
+    .detail-grid {
+        margin: 15px 0;
+        line-height: 1.8;
+    }
+    .terms-list ol {
+        padding-left: 20px;
+        margin: 0;
+    }
+    .terms-list li {
+        margin-bottom: 11px;
+        text-align: justify;
+    }
+    .annexure-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 15px 0;
+        font-size: 13px;
+    }
+    .annexure-table th, .annexure-table td {
+        border: 1px solid #475569;
+        padding: 2.5px 6px;
+        text-align: left;
+        font-size: 11.5px;
+    }
+    .annexure-table th {
+        background-color: #f1f5f9;
+        font-weight: bold;
+    }
+    .text-right {
+        text-align: right;
+    }
+    .text-center {
+        text-align: center;
+    }
+    .bold {
+        font-weight: bold;
+    }
+    .signature-section {
+        margin-top: 35px;
+        width: 100%;
+    }
+    .badge-corporate {
+        background-color: #1572e8;
+        color: #ffffff;
+        padding: 3px 10px;
+        border-radius: 4px;
+        font-weight: bold;
+        font-size: 11px;
+        text-transform: uppercase;
+    }
+</style>
+
+<!-- PAGE 1: FORMAL APPOINTMENT LETTER -->
+<div class="offer-page">
+    <table class="header-table" style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+        <tr>
+            <td style="vertical-align: top; text-align: left; width: 60%;">
+                <div style="margin-bottom: 8px;">
+                    <img src="{{ logo_uri }}" alt="{{ company_name }}" style="height: 52px; max-height: 56px; max-width: 220px; object-fit: contain; display: block;" />
+                </div>
+                <div style="font-size: 18px; font-weight: 800; color: #0f172a; letter-spacing: -0.3px;">{{ company_name }}</div>
+                <div style="font-size: 11.5px; color: #64748b; font-weight: 500; margin-top: 2px;">
+                    Corporate Office &bull; Human Resources Department<br>
+                    Email: {{ company_email }}
+                </div>
+            </td>
+            <td style="text-align: right; vertical-align: top; width: 40%;">
+                <span class="badge-corporate">Official Letter of Appointment</span>
+                <div style="margin-top: 8px;">
+                    <span class="date-pill">Ref: APPT/{{ doc.name }} &bull; Date: {{ frappe.utils.formatdate(doc.offer_date or doc.creation, "dd-MM-yyyy") }}</span>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <hr style="border: 0; border-top: 2px solid #1572e8; margin-bottom: 20px;">
+
+    <div class="detail-grid">
+        <div class="bold" style="font-size: 14px; color: #0f172a;">To,</div>
+        <div class="bold" style="font-size: 15px; color: #1e3a8a;">{{ candidate_name }}</div>
+        <div><strong>Designation:</strong> {{ doc.designation }}</div>
+        <div><strong>Worker Category:</strong> {{ doc.custom_category or "Skilled" }}</div>
+        <div><strong>Deployment Location / Site:</strong> {{ doc.custom_place_of_work or doc.custom_site or "Head Office" }}</div>
+    </div>
+
+    <div style="margin: 15px 0; font-size: 14px; font-weight: bold; color: #0f172a; text-decoration: underline;">
+        Subject: Letter of Appointment for the position of {{ doc.designation }}
+    </div>
+
+    <p>Dear <strong>{{ candidate_name }}</strong>,</p>
+
+    <p>With reference to your acceptance of our offer and your subsequent joining, the Management of <strong>{{ company_name }}</strong> is pleased to confirm your appointment as <strong>{{ doc.designation }}</strong> with effect from <strong>{{ frappe.utils.formatdate(doc.offer_date or doc.creation, "dd-MM-yyyy") }}</strong> on the terms and conditions outlined below:</p>
+
+    <div class="terms-list">
+        <ol>
+            <li><strong>Place of Posting & Deployment:</strong> You will be deployed at our client location <strong>{{ doc.custom_place_of_work or doc.custom_site or doc.custom_client or "designated project sites" }}</strong>. The company reserves the right to transfer or reassign your services to any other site, department, or client location within India as per operational exigencies.</li>
+            <li><strong>Remuneration & Retirals:</strong> Your total monthly gross salary and Cost to Company (CTC) shall be as per the detailed salary structure set forth in <strong>Annexure A</strong> attached herewith. Statutory deductions including Employee Provident Fund (EPF), ESIC, Professional Tax, and TDS will be effected as per prevailing government statutory laws.</li>
+            <li><strong>Probation & Confirmation:</strong> You shall be on probation for a period of <strong>3 (Three) Months</strong> from your date of joining. Upon successful completion of the probation period, your employment will be confirmed in writing by the Management.</li>
+            <li><strong>Hours of Work & Shift:</strong> You will be required to work as per the scheduled operational working hours and shifts designated at the deployment site, including compliance with site attendance punching and biometric systems.</li>
+            <li><strong>Duties & Standard of Conduct:</strong> You shall faithfully, diligently, and to the best of your ability perform all assigned duties. You will maintain strict decorum and abide by the rules, regulations, and standing orders of <strong>{{ company_name }}</strong> and client protocols.</li>
+        </ol>
+    </div>
+
+
+</div>
+
+<div class="page-break"></div>
+
+<!-- PAGE 2: TERMS OF EMPLOYMENT & CODE OF CONDUCT -->
+<div class="offer-page">
+    <table class="header-table">
+        <tr>
+            <td style="font-size: 16px; font-weight: bold; color: #0f172a;">{{ company_name }}</td>
+            <td style="text-align: right; font-size: 12px; color: #64748b;">Ref: APPT/{{ doc.name }} &bull; Page 2 of 3</td>
+        </tr>
+    </table>
+    <hr style="border: 0; border-top: 1px solid #cbd5e1; margin-bottom: 20px;">
+
+    <div style="font-size: 14px; font-weight: bold; margin-bottom: 15px; color: #1e3a8a; text-decoration: underline;">
+        Standard Terms of Employment & Regulatory Provisions
+    </div>
+
+    <div class="terms-list">
+        <ol start="6">
+            <li><strong>Confidentiality & Non-Disclosure:</strong> You shall strictly maintain the secrecy of all confidential operational records, customer information, trade processes, client data, and proprietary know-how of <strong>{{ company_name }}</strong>. You shall not at any time disclose such information to any third party.</li>
+            <li><strong>Termination & Notice Period:</strong> During the probationary period, either party may terminate this employment contract by providing <strong>15 days' notice</strong> in writing or salary in lieu thereof. Post-confirmation, the notice period shall be <strong>30 days</strong>. The company reserves the right to terminate employment immediately without notice or compensation in cases of gross misconduct, insubordination, fraud, breach of trust, or violation of company policies.</li>
+            <li><strong>Verification & KYC Compliance:</strong> This appointment is subject to satisfactory verification of your credentials, past employment records, identity documents (Aadhaar & PAN), educational certificates, and police verification. Any misrepresentation discovered at any stage will render this appointment null and void.</li>
+            <li><strong>Return of Company Assets:</strong> Upon separation from the services of the company, you will immediately surrender all identity cards, access badges, uniforms, tools, documents, and client property entrusted to your custody prior to Full & Final settlement.</li>
+            <li><strong>Governing Law:</strong> This agreement and all aspects of your service shall be governed by and construed in accordance with the laws of India, subject to the jurisdiction of competent courts in the state of company registration.</li>
+        </ol>
+    </div>
+
+    <div style="margin-top: 40px; padding: 15px; background: #f8fafc; border-left: 4px solid #1572e8; border-radius: 4px;">
+        <div class="bold" style="color: #0f172a; margin-bottom: 5px;">Declaration by the Appointee:</div>
+        <p style="margin: 0; font-size: 12px; line-height: 1.6; color: #334155;">
+            "I, <strong>{{ candidate_name }}</strong>, have carefully read and fully understood the above terms and conditions of my appointment. I hereby accept this appointment unconditionally and pledge to faithfully execute my duties in strict compliance with the policies and operational guidelines of <strong>{{ company_name }}</strong>."
+        </p>
+    </div>
+
+    <div style="margin-top: 40px;">
+        <table style="width: 100%;">
+            <tr>
+                <td style="width: 50%;">
+                    <div class="bold">For {{ company_name }}</div>
+                    <div style="margin-top: 40px; border-top: 1px dashed #64748b; width: 160px;"></div>
+                    <div style="font-size: 11px; margin-top: 3px;">Authorized Signatory</div>
+                </td>
+                <td style="width: 50%; text-align: right;">
+                    <div class="bold">Candidate Acceptance</div>
+                    <div style="margin-top: 40px; border-top: 1px dashed #64748b; width: 160px; margin-left: auto;"></div>
+                    <div style="font-size: 11px; margin-top: 3px;">Signature & Date</div>
+                </td>
+            </tr>
+        </table>
+    </div>
+</div>
+
+<div class="page-break"></div>
+
+<!-- PAGE 3: ANNEXURE A (CTC BREAKDOWN) -->
+<div class="offer-page">
+    <table class="header-table" style="width: 100%; border-collapse: collapse; margin-bottom: 6px;">
+        <tr>
+            <td style="vertical-align: middle; text-align: left; width: 60%;">
+                <img src="{{ logo_uri }}" alt="{{ company_name }}" style="height: 34px; max-height: 36px; max-width: 140px; object-fit: contain; vertical-align: middle; margin-right: 10px; display: inline-block;" />
+                <span style="font-size: 15px; font-weight: bold; color: #0f172a; vertical-align: middle;">{{ company_name }}</span>
+            </td>
+            <td style="text-align: right; vertical-align: middle; font-size: 11.5px; color: #64748b; width: 40%;">Annexure A &bull; Salary Breakdown</td>
+        </tr>
+    </table>
+    <hr style="border: 0; border-top: 1px solid #cbd5e1; margin-bottom: 8px;">
+
+    <div style="text-align: center; margin-bottom: 8px;">
+        <span class="badge-corporate" style="font-size: 12px; padding: 3px 12px;">ANNEXURE A - COMPENSATION DETAILS & SALARY STRUCTURE</span>
+    </div>
+
+    <table style="width: 100%; margin-bottom: 6px; font-size: 11.5px; border-collapse: collapse;">
+        <tr>
+            <td style="width: 50%; padding: 3px 0;"><strong>Employee Name:</strong> {{ candidate_name }}</td>
+            <td style="width: 50%; text-align: right; padding: 3px 0;"><strong>Designation:</strong> {{ doc.designation }}</td>
+        </tr>
+        <tr>
+            <td style="padding: 3px 0;"><strong>Company:</strong> {{ company_name }}</td>
+            <td style="text-align: right; padding: 3px 0;"><strong>Place of Work:</strong> {{ doc.custom_place_of_work or doc.custom_site or "Main Site" }}</td>
+        </tr>
+        <tr>
+            <td style="padding: 3px 0;"><strong>Probation:</strong> {{ doc.custom_probation or '6 Months' }}</td>
+            <td style="text-align: right; padding: 3px 0;"><strong>Notice Period:</strong> {{ doc.custom_notice_period or '1 Month' }}</td>
+        </tr>
+    </table>
+
+    {# Dynamic / User-customized calculations matching Salary Compensation Excel #}
+    {% set m_gross = (doc.custom_gross_salary or doc.custom_monthly_remuneration or ((doc.custom_ctc or 384000) / 12)) | float %}
+    {% if doc.custom_basic and doc.custom_basic > 0 %}
+        {% set m_basic = (doc.custom_basic or 0) | round(0) %}
+        {% set m_hra = (doc.custom_hra or 0) | round(0) %}
+        {% set m_bonus = (doc.custom_bonus or 0) | round(0) %}
+        {% set m_conv = (doc.custom_conveyance or 0) | round(0) %}
+        {% set m_other = (doc.custom_other_allowances or 0) | round(0) %}
+        {% set m_gross = (doc.custom_gross_salary or (m_basic + m_hra + m_bonus + m_conv + m_other)) | round(0) %}
+        {% set m_pf_er = (doc.custom_pf_employer or 0) | round(0) %}
+        {% set m_esi_er = (doc.custom_esi_employer or 0) | round(0) %}
+        {% set m_gratuity = (doc.custom_gratuity or 0) | round(0) %}
+        {% set m_medical = (doc.custom_medical if doc.custom_medical is not none and doc.custom_medical != '' else 2000) | round(0) %}
+        {% set m_fixed_comp = (doc.custom_fixed_compensation or (m_gross + m_pf_er + m_esi_er + m_gratuity + m_medical)) | round(0) %}
+        {% set m_ctc = (doc.custom_ctc / 12 if doc.custom_ctc else m_fixed_comp) | round(0) %}
+        {% set ann_ctc = (doc.custom_ctc or (m_fixed_comp * 12)) | round(0) %}
+        {% set m_take_home = (doc.custom_net_salary or (m_gross - m_pf_er - m_gratuity - m_esi_er)) | round(0) %}
+    {% else %}
+        {% set m_basic = (m_gross * 0.50) | round(0) %}
+        {% set m_hra = (m_basic * 0.50) | round(0) %}
+        {% set m_bonus = ((8.33 * m_basic) / 100) | round(0) %}
+        {% set m_conv = (m_basic * 0.10) | round(0) %}
+        {% set m_other = (m_gross - m_bonus - m_conv - (m_basic + m_hra)) | round(0) %}
+        {% set pf_wage = m_basic if m_basic <= 25000 else 25000 %}
+        {% set m_pf_er = (pf_wage * 0.12) | round(0) %}
+        {% set m_esi_er = 0 if m_gross > 21000 else ((m_gross * 0.04) | round(0)) %}
+        {% set m_gratuity = ((4.81 * m_basic) / 100) | round(0) %}
+        {% set m_medical = 2000 %}
+        {% set m_fixed_comp = (m_gross + m_pf_er + m_esi_er + m_gratuity + m_medical) | round(0) %}
+        {% set m_ctc = m_fixed_comp %}
+        {% set ann_ctc = (m_fixed_comp * 12) | round(0) %}
+        {% set m_take_home = (m_gross - m_pf_er - m_gratuity - m_esi_er) | round(0) %}
+    {% endif %}
+
+    {% set a_basic = m_basic * 12 %}
+    {% set a_hra = m_hra * 12 %}
+    {% set a_bonus = m_bonus * 12 %}
+    {% set a_conv = m_conv * 12 %}
+    {% set a_other = m_other * 12 %}
+    {% set a_gross = m_gross * 12 %}
+    {% set a_pf_er = m_pf_er * 12 %}
+    {% set a_esi_er = m_esi_er * 12 %}
+    {% set a_gratuity = m_gratuity * 12 %}
+    {% set a_medical = m_medical * 12 %}
+    {% set a_fixed_comp = m_fixed_comp * 12 %}
+    {% set a_take_home = m_take_home * 12 %}
+
+    <table class="annexure-table">
+        <thead>
+            <tr style="background:#e2e8f0; font-weight:bold;">
+                <th style="width: 44%;">Salary Structure</th>
+                <th style="width: 16%; text-align: center;">Payable</th>
+                <th style="width: 20%;" class="text-right">Monthly (INR)</th>
+                <th style="width: 20%;" class="text-right">Annually (INR)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Basic</td>
+                <td class="text-center">Monthly</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_basic) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(a_basic) }}</td>
+            </tr>
+            <tr>
+                <td>HRA</td>
+                <td class="text-center">Monthly</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_hra) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(a_hra) }}</td>
+            </tr>
+            <tr>
+                <td>Bonus</td>
+                <td class="text-center">Monthly</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_bonus) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(a_bonus) }}</td>
+            </tr>
+            <tr>
+                <td>Conveyance Allowance</td>
+                <td class="text-center">Monthly</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_conv) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(a_conv) }}</td>
+            </tr>
+            <tr>
+                <td>Other Allowance</td>
+                <td class="text-center">Monthly</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_other) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(a_other) }}</td>
+            </tr>
+            <tr style="background-color: #bfdbfe; font-weight: bold;">
+                <td>Total Gross</td>
+                <td class="text-center">Monthly</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_gross) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(a_gross) }}</td>
+            </tr>
+            <tr>
+                <td>Employer PF Contribution</td>
+                <td class="text-center">Monthly</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_pf_er) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(a_pf_er) }}</td>
+            </tr>
+            <tr>
+                <td>Employees & Employer ESI Contribution(4%)</td>
+                <td class="text-center">Monthly</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_esi_er) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(a_esi_er) }}</td>
+            </tr>
+            <tr>
+                <td>Gratuity</td>
+                <td class="text-center">Monthly</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_gratuity) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(a_gratuity) }}</td>
+            </tr>
+            <tr>
+                <td>Medical</td>
+                <td class="text-center">Monthly</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_medical) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(a_medical) }}</td>
+            </tr>
+            <tr style="background-color: #fed7aa; font-weight: bold;">
+                <td>Fixed Compensation (A)</td>
+                <td class="text-center">Monthly</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_fixed_comp) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(a_fixed_comp) }}</td>
+            </tr>
+            <tr style="background-color: #fef08a; font-weight: 800; font-size: 13.5px; color: #854d0e;">
+                <td>Total Cost to Company (CTC)</td>
+                <td class="text-center">Annual</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_fixed_comp) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(ann_ctc) }}</td>
+            </tr>
+            <tr style="background-color: #bbf7d0; font-weight: bold; color: #166534;">
+                <td>Take Home (Exclusive of TDS)</td>
+                <td class="text-center">Monthly</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(m_take_home) }}</td>
+                <td class="text-right">₹ {{ "{:,.0f}".format(a_take_home) }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+
+
+    <div style="font-size: 10px; color: #64748b; margin-top: 6px; margin-bottom: 8px; line-height: 1.35;">
+        * Note: Gratuity shall be payable as per Gratuity Act 1972, Tax shall be deducted as per Income Tax Act, 1961. PF ceiling limit is 25000/- Basic. Statutory Bonus / Exgratia payable based on statutory regulations.
+    </div>
+
+    <div style="margin-top: 14px;">
+        <table style="width: 100%;">
+            <tr>
+                <td style="width: 50%;">
+                    <div class="bold" style="font-size: 11px;">For {{ company_name }}</div>
+                    <div style="margin-top: 25px; border-top: 1px dashed #64748b; width: 150px;"></div>
+                    <div style="font-size: 10px; margin-top: 2px;">Authorized Signatory</div>
+                </td>
+                <td style="width: 50%; text-align: right;">
+                    <div class="bold" style="font-size: 11px;">Acknowledged & Accepted</div>
+                    <div style="margin-top: 25px; border-top: 1px dashed #64748b; width: 150px; margin-left: auto;"></div>
+                    <div style="font-size: 10px; margin-top: 2px;">Signature of {{ candidate_name }}</div>
+                </td>
+            </tr>
+        </table>
+    </div>
+</div>

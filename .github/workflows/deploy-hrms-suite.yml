@@ -1,0 +1,182 @@
+# feat/hrms-suite branch:
+#   - Deploys integrated Huptle HR + Apply Portal on dev ports (3001 / 3003)
+#   - Deploys fresh, isolated Frappe HRMS / HR Desk on port 8091 (/opt/portal/Hr-tech-hrms)
+#   - Production (3000 / 3002) and client erpnext-demo (8090) are NEVER touched.
+
+name: CI / Deploy HRMS Suite (dev + 8091)
+
+on:
+  push:
+    branches: [feat/hrms-suite]
+  pull_request:
+    branches: [feat/hrms-suite]
+
+concurrency:
+  group: ci-hrms-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run automated test suite
+        run: npm test
+
+      - name: Build
+        env:
+          DATABASE_URL: postgresql://build:build@build:5432/build?schema=public
+          AUTH_SECRET: build-time-placeholder-secret-not-used-at-runtime
+        run: npm run build
+
+  build-hr:
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/hrms-suite'
+    runs-on: ubuntu-latest
+    outputs:
+      docker_image: ${{ steps.meta.outputs.docker_image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Image ref (hrms tags)
+        id: meta
+        run: |
+          lower=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "docker_image=ghcr.io/${lower}:hrms-${{ github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push HR app (hrms-suite)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.docker_image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  build-apply:
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/hrms-suite'
+    runs-on: ubuntu-latest
+    outputs:
+      apply_docker_image: ${{ steps.meta.outputs.apply_docker_image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Image ref (hrms apply tags)
+        id: meta
+        run: |
+          lower=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "apply_docker_image=ghcr.io/${lower}:apply-hrms-${{ github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push candidate apply portal (hrms-suite)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./HUPTLE_userpfp
+          file: ./HUPTLE_userpfp/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.apply_docker_image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-hrms-suite:
+    needs: [build-hr, build-apply]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/hrms-suite'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pack HRMS bundle
+        run: tar -czf /tmp/hrms_bundle.tar.gz docker-compose.hrms.yml hrms
+
+      - name: Copy docker-compose.yml to VPS dev dir
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: docker-compose.yml
+          target: ${{ secrets.VPS_APP_PATH_DEV }}
+
+      - name: Copy HRMS bundle to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: /tmp/hrms_bundle.tar.gz
+          target: /opt/portal/Hr-tech-hrms
+          strip_components: 1
+
+      - name: Deploy Next.js (3001/3003) and HRMS (8091) over SSH
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          VPS_APP_PATH: ${{ secrets.VPS_APP_PATH_DEV }}
+          DOCKER_IMAGE: ${{ needs.build-hr.outputs.docker_image }}
+          APPLY_DOCKER_IMAGE: ${{ needs.build-apply.outputs.apply_docker_image }}
+          GHCR_USER: ${{ secrets.GHCR_USER }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            mkdir -p /opt/portal/Hr-tech-hrms
+            cd /opt/portal/Hr-tech-hrms
+            tar -xzf hrms_bundle.tar.gz
+            docker compose -f docker-compose.hrms.yml up -d
+            for i in $(seq 1 30); do
+              if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8091/api/method/ping)" = "200" ]; then
+                break
+              fi
+              sleep 5
+            done
+            docker exec -u root huptle-hrms-backend-1 rm -rf /tmp/custom_frappe_fixtures
+            docker cp hrms/custom_frappe_fixtures huptle-hrms-backend-1:/tmp/custom_frappe_fixtures
+            docker exec -u root huptle-hrms-backend-1 chown -R frappe:frappe /tmp/custom_frappe_fixtures
+            docker exec -u frappe -w /home/frappe/frappe-bench huptle-hrms-backend-1 ./env/bin/python /tmp/custom_frappe_fixtures/sync_fixtures.py frontend
+            docker exec huptle-hrms-backend-1 bench --site frontend clear-cache
+            docker exec huptle-hrms-backend-1 bench --site frontend clear-website-cache
+
+            cd "$VPS_APP_PATH"
+            echo "$GHCR_READ_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            export DOCKER_IMAGE APPLY_DOCKER_IMAGE APP_PORT=3001 APPLY_PORT=3003
+            docker compose pull app apply
+            docker compose up -d
+            docker compose exec -T app npx prisma db push --accept-data-loss

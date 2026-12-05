@@ -1,0 +1,20 @@
+{
+ "creation": "2026-07-29 00:00:00",
+ "custom_format": 1,
+ "disabled": 0,
+ "doc_type": "Offer Letter",
+ "docstatus": 0,
+ "doctype": "Print Format",
+ "font": "Arial",
+ "html": "{%- from \"templates/print_formats/standard_macros.html\" import add_header -%}\n<div class=\"page-break\">\n    {%- if not doc.get(\"print_heading\") and not doc.get(\"select_print_heading\")\n        and doc.set(\"select_print_heading\", \"Offer of Employment\") -%}{%- endif -%}\n    {{ add_header(0, 1, doc, letter_head, no_letterhead) }}\n\n    <div style=\"text-align:right; font-size:10px; margin-bottom: 12px;\">\n        Date: {{ frappe.utils.formatdate(doc.creation) }}\n    </div>\n\n    <h3 style=\"text-align:center; text-decoration: underline; margin-bottom: 20px;\">OFFER OF EMPLOYMENT</h3>\n\n    <p><strong>Dear {{ doc.get_salutation() }},</strong></p>\n\n    <p>\n        We are pleased to offer you the position of {{ doc.designation or \"the offered position\" }}\n        in {{ doc.department or \"the assigned department\" }} at {{ doc.company }}. We were impressed\n        with your qualifications and believe you will be a valuable addition to our team.\n    </p>\n\n    <p><strong style=\"text-decoration: underline;\">Position Details</strong></p>\n    <table style=\"border: none; margin-bottom: 10px;\">\n        {% if doc.employee_id %}\n        <tr><td style=\"border:none; padding: 2px 12px 2px 0;\">Employee ID:</td><td style=\"border:none;\">{{ doc.employee_id }}</td></tr>\n        {% endif %}\n        <tr><td style=\"border:none; padding: 2px 12px 2px 0;\">Designation:</td><td style=\"border:none;\">{{ doc.designation or \"the offered position\" }}</td></tr>\n        <tr><td style=\"border:none; padding: 2px 12px 2px 0;\">Department:</td><td style=\"border:none;\">{{ doc.department or \"the assigned department\" }}</td></tr>\n        <tr><td style=\"border:none; padding: 2px 12px 2px 0;\">Date of Joining:</td><td style=\"border:none;\">{{ frappe.utils.formatdate(doc.date_of_joining) if doc.date_of_joining else \"\" }}</td></tr>\n    </table>\n\n    <p><strong style=\"text-decoration: underline;\">Compensation</strong></p>\n    <p>\n        Your annual gross salary (Cost to Company) will be {{ doc.get_formatted(\"salary\") }} per annum,\n        subject to applicable deductions as per company policy and statutory requirements.\n    </p>\n\n    <p><strong style=\"text-decoration: underline;\">Terms &amp; Conditions</strong></p>\n    <ol>\n        {% set settings = frappe.get_cached_doc(\"Offer Letter Settings\") %}\n        {% for term in (settings.terms_and_conditions or \"\").split(\"\\n\") %}\n        {% if term.strip() %}<li style=\"margin-bottom: 6px;\">{{ term.strip() }}</li>{% endif %}\n        {% endfor %}\n    </ol>\n\n    <p>We look forward to welcoming you to our team. Please feel free to reach out if you have any questions.</p>\n\n    <p style=\"margin-top: 30px;\">Yours sincerely,</p>\n    <p style=\"margin-top: 40px;\">\n        <strong>{{ doc.hr_name or \"Human Resources\" }}</strong><br>\n        {{ doc.hr_title or \"HR Manager\" }}<br>\n        {{ doc.company }}\n    </p>\n\n    <hr style=\"margin-top: 40px;\">\n    <p style=\"text-align:center;\"><strong style=\"text-decoration: underline;\">Acceptance of Offer</strong></p>\n    <p style=\"text-align:center;\">\n        I, {{ doc.candidate_name }}, accept the terms and conditions of employment as stated in this offer letter.\n    </p>\n    <p style=\"text-align:center; margin-top: 30px;\">Signature: _______________________</p>\n    <p style=\"text-align:center;\">Date: _______________________</p>\n</div>\n",
+ "idx": 1,
+ "line_breaks": 0,
+ "modified": "2026-07-29 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Offer Letter Generator",
+ "name": "Offer Letter",
+ "owner": "Administrator",
+ "print_format_type": "Jinja",
+ "raw_printing": 0,
+ "standard": "Yes"
+}
