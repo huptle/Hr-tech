@@ -162,6 +162,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          envs: VPS_APP_PATH,DOCKER_IMAGE,APPLY_DOCKER_IMAGE,GHCR_USER,GHCR_READ_TOKEN
           script: |
             set -euo pipefail
             mkdir -p /opt/portal/Hr-tech-hrms
@@ -182,8 +183,7 @@ jobs:
             docker exec huptle-hrms-backend-1 bench --site frontend clear-website-cache
 
             cd "$VPS_APP_PATH"
-            echo "$GHCR_READ_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            printf '%s' "$GHCR_READ_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             export DOCKER_IMAGE APPLY_DOCKER_IMAGE APP_PORT=3001 APPLY_PORT=3003
             docker compose pull app apply
-            docker compose up -d
-            docker compose exec -T app npx prisma db push --accept-data-loss
+            docker compose up -d --no-build
