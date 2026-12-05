@@ -122,7 +122,15 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Pack HRMS bundle
-        run: tar -czf /tmp/hrms_bundle.tar.gz docker-compose.hrms.yml hrms
+        run: tar -czf hrms_bundle.tar.gz docker-compose.hrms.yml hrms
+
+      - name: Ensure HRMS directory exists on VPS
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: mkdir -p /opt/portal/Hr-tech-hrms
 
       - name: Copy docker-compose.yml to VPS dev dir
         uses: appleboy/scp-action@v0.1.7
@@ -139,9 +147,8 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: /tmp/hrms_bundle.tar.gz
+          source: hrms_bundle.tar.gz
           target: /opt/portal/Hr-tech-hrms
-          strip_components: 1
 
       - name: Deploy Next.js (3001/3003) and HRMS (8091) over SSH
         uses: appleboy/ssh-action@v1.2.5
