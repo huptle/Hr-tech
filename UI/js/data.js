@@ -1,0 +1,91 @@
+/* eslint-disable -- static prototype scripts, not part of the Next.js app */
+/* Fictional sample data. Replace with API calls when a backend exists. */
+window.SEED = (() => {
+  const people = [
+    ['E001','Asha Menon','Chief Executive','Leadership',null,'Bengaluru',480000],
+    ['E002','Rahul Verma','HR Director','People','E001','Bengaluru',265000],
+    ['E003','Neha Kapoor','Engineering Head','Engineering','E001','Bengaluru',310000],
+    ['E004','Omar Farouk','Sales Head','Sales','E001','Dubai',290000],
+    ['E005','Priya Nair','Finance Manager','Finance','E001','Mumbai',210000],
+    ['E006','Arjun Rao','Senior Engineer','Engineering','E003','Bengaluru',175000],
+    ['E007','Sara Thomas','Product Designer','Engineering','E003','Remote',140000],
+    ['E008','Vikram Shah','QA Engineer','Engineering','E003','Mumbai',105000],
+    ['E009','Lina Haddad','Account Executive','Sales','E004','Dubai',125000],
+    ['E010','Karan Malhotra','Account Executive','Sales','E004','Mumbai',115000],
+    ['E011','Divya Iyer','Talent Partner','People','E002','Bengaluru',110000],
+    ['E012','Joseph Mathew','Payroll Specialist','Finance','E005','Mumbai',98000],
+  ].map(([id,name,role,dept,mgr,loc,pay]) => ({id,name,role,dept,mgr,loc,pay}));
+
+  return {
+    me: 'E002',
+    people,
+    currency: '₹',
+    clockedAt: null,
+    punches: [['Mon 23 Nov','09:12','18:20','9h 08m'],['Tue 24 Nov','09:04','18:41','9h 37m'],['Wed 25 Nov','09:31','18:05','8h 34m'],['Thu 26 Nov','08:58','17:55','8h 57m'],['Fri 27 Nov','09:15','17:30','8h 15m']],
+    announcements: [
+      {t:'Annual day on 18 December', b:'Venue and travel details will follow next week.', d:'28 Nov', ack:false},
+      {t:'Updated travel policy', b:'New per-diem limits apply from 1 January.', d:'24 Nov', ack:false},
+    ],
+    notifications: ['Leave request from Arjun Rao needs approval','3 expense claims are waiting','Statutory filing due on 7 December'],
+    policies: [['Code of conduct','Policy','v4.2',true],['Leave policy','Policy','v3.0',false],['Information security','Policy','v2.1',false],['Hiring a new employee','SOP','v1.8',true],['Exit and clearance','SOP','v2.0',true]],
+    reqs: [{role:'Backend Engineer',dept:'Engineering',n:2,status:'Open'},{role:'Sales Manager',dept:'Sales',n:1,status:'Open'},{role:'HR Analyst',dept:'People',n:1,status:'Pending approval'}],
+    stages: ['Applied','Screening','Interview','Offer','Hired'],
+    candidates: [
+      ['Meera Pillai','Backend Engineer','Applied',72,'Referral'],['Daniel George','Backend Engineer','Applied',64,'Job board'],
+      ['Farah Ali','Sales Manager','Screening',81,'LinkedIn'],['Rohit Sen','Backend Engineer','Screening',77,'Careers page'],
+      ['Ananya Das','Backend Engineer','Interview',88,'Referral'],['Imran Sheikh','Sales Manager','Interview',69,'Agency'],
+      ['Kavya Reddy','HR Analyst','Offer',91,'Talent pool'],
+    ].map(([name,role,stage,score,source],i) => ({id:'C'+i,name,role,stage,score,source,note:''})),
+    journeys: [
+      {name:'Meghna Joshi',type:'Onboarding',date:'7 Dec',tasks:[['Collect ID and bank documents',1],['Sign offer and NDA',1],['Create email and system access',0],['Assign laptop',0],['Buddy introduction',0],['Set 30-day goals',0]]},
+      {name:'Vikram Shah',type:'Probation',date:'15 Dec',tasks:[['Manager review',1],['Self review',0],['Confirmation letter',0]]},
+      {name:'Karan Malhotra',type:'Transfer',date:'1 Jan',tasks:[['Approve transfer',1],['Update cost centre',0],['Relocation support',0]]},
+      {name:'Sunil Kumar',type:'Exit',date:'31 Dec',tasks:[['Resignation accepted',1],['Knowledge transfer',0],['IT clearance',0],['Finance clearance',0],['Exit interview',0]]},
+    ],
+    roster: Object.fromEntries(people.slice(5,11).map((p,i) => [p.id, ['M','M','E','E','M','O','O'].map((s,d) => d<5 ? ['M','E','N'][(i+(d>2?1:0))%3] : 'O')])),
+    leaveBal: {Annual:{total:24,used:9},Sick:{total:12,used:3},Casual:{total:8,used:5},'Comp off':{total:4,used:1}},
+    leaves: [
+      {id:1,emp:'E006',type:'Annual',from:'2026-12-14',to:'2026-12-18',days:5,reason:'Family trip',status:'Pending'},
+      {id:2,emp:'E009',type:'Sick',from:'2026-12-02',to:'2026-12-03',days:2,reason:'Fever',status:'Pending'},
+      {id:3,emp:'E007',type:'Casual',from:'2026-12-09',to:'2026-12-09',days:1,reason:'Personal work',status:'Approved'},
+    ],
+    holidays: {'2026-12-25':'Christmas'},
+    payStep: 0,
+    filings: [['Income tax withholding','7 Dec',false],['Provident fund contribution','15 Dec',false],['Social insurance','15 Dec',false],['Professional tax','20 Dec',false]],
+    benefits: [['Family health cover','Medical, dental and vision for 4 members',true,2400],['Term life insurance','3× annual salary',true,600],['Wellness allowance','Gym and mental health',false,1500],['Retirement top-up','Extra 2% contribution',false,3000]],
+    raise: {pct:{Leadership:6,People:7,Engineering:9,Sales:8,Finance:7},budget:8},
+    claims: [
+      {id:1,emp:'E009',cat:'Travel',amt:18400,note:'Client visit, Abu Dhabi',status:'Pending'},
+      {id:2,emp:'E006',cat:'Equipment',amt:6200,note:'Monitor stand and keyboard',status:'Pending'},
+      {id:3,emp:'E010',cat:'Meals',amt:2150,note:'Team lunch with prospect',status:'Pending'},
+      {id:4,emp:'E007',cat:'Travel',amt:9300,note:'Design conference',status:'Reimbursed'},
+    ],
+    trips: [{who:'Lina Haddad',to:'Riyadh',when:'10–12 Dec',status:'Approved'},{who:'Neha Kapoor',to:'Mumbai',when:'16 Dec',status:'Pending'}],
+    goals: [
+      {t:'Reduce time to hire to 30 days',p:62},{t:'Reach 85% engagement score',p:74},{t:'Launch manager training',p:40},{t:'Automate payroll checks',p:90},
+    ],
+    nine: {E006:'2-2',E007:'1-2',E008:'1-1',E009:'2-1',E010:'0-1',E011:'1-2',E012:'1-0'},
+    feedback: [{from:'Neha Kapoor',txt:'Clear communication during the reorganisation.'}],
+    courses: [['Data privacy essentials','Compliance',45,100],['Anti-harassment awareness','Compliance',30,0],['Leading first-time teams','Leadership',120,35],['Advanced spreadsheets','Skills',90,0],['Giving useful feedback','Leadership',40,0],['Security awareness','Compliance',25,60]]
+      .map(([t,cat,min,p],i) => ({id:i,t,cat,min,p,in:p>0})),
+    certs: [['Arjun Rao','Cloud Architect','2026-12-19'],['Joseph Mathew','Payroll Professional','2027-03-30'],['Vikram Shah','Test Automation','2026-11-15'],['Divya Iyer','HR Analytics','2027-08-01']],
+    skillNames: ['Leadership','Data','Cloud','Design','Negotiation'],
+    skills: {E003:[4,3,4,2,3],E006:[2,3,4,1,1],E007:[2,2,1,4,2],E008:[1,2,3,1,1],E009:[2,2,1,1,4],E011:[3,3,1,2,3]},
+    openings: [{t:'Engineering Manager',dept:'Engineering',match:82,applied:false},{t:'Sales Enablement Lead',dept:'Sales',match:68,applied:false},{t:'People Analytics Lead',dept:'People',match:91,applied:false}],
+    succession: [['Chief Executive','Asha Menon',[['Neha Kapoor','1–2 years'],['Omar Farouk','2–3 years']]],['Engineering Head','Neha Kapoor',[['Arjun Rao','Ready now']]],['Finance Manager','Priya Nair',[]]],
+    mood: null,
+    kudos: [{to:'Joseph Mathew',from:'Priya Nair',txt:'Closed payroll a day early with zero errors.',likes:7},{to:'Sara Thomas',from:'Neha Kapoor',txt:'The new onboarding screens are lovely.',likes:12}],
+    tickets: [
+      {id:'HR-104',s:'Payslip shows wrong bank account',cat:'Payroll',pri:'High',status:'Open'},
+      {id:'HR-105',s:'Need experience letter',cat:'Letters',pri:'Low',status:'In progress'},
+      {id:'HR-106',s:'Grievance: shift allocation',cat:'Grievance',pri:'High',status:'In progress'},
+      {id:'HR-101',s:'Add dependent to insurance',cat:'Benefits',pri:'Medium',status:'Resolved'},
+    ],
+    chat: [{me:false,t:'Hi, I am HAi, your Huptle AI assistant. Ask me about leave, payslips, holidays or policies.'}],
+    integrations: [['Biometric devices','Attendance punches',true],['Accounting system','Payroll journals',true],['Email and calendar','Interviews and invites',true],['Chat workspace','Approvals and alerts',false],['Background verification','Candidate checks',false],['Bank payment file','Salary transfers',true]],
+    roles: ['Admin','HR','Manager','Employee'],
+    perms: [['View employee records',[1,1,1,0]],['Edit employee records',[1,1,0,0]],['Run payroll',[1,0,0,0]],['Approve leave',[1,1,1,0]],['View salaries',[1,1,0,0]],['Export data',[1,0,0,0]]],
+    ai: [['AI resume screening','Ranks applicants; a person makes the decision',true],['Attrition prediction','Flags retention risk to HR only',false],['HR chatbot','Answers policy questions',true],['Human review required','No automated decision affects an employee',true],['Audit log of AI outputs','Keeps every suggestion for 12 months',true]],
+    audit: ['Rahul Verma signed in','Payroll settings viewed by Priya Nair'],
+  };
+})();

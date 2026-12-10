@@ -1,0 +1,74 @@
+/* eslint-disable -- static prototype scripts, not part of the Next.js app */
+/* Page headlines, top-menu behaviour and the editorial home page. */
+(() => {
+const {S,$,esc,money,person,av,icon,btn,bar,pill,actions:A,modules,hooks,refresh} = HX;
+
+const HEADLINES = {
+  core:['Every person.','One record.'], talent:['Find them.','Hire them well.'], transitions:['First day to','last handshake.'],
+  time:['Time, tracked','without the chase.'], leave:['Time off,','sorted.'], payroll:['Run payroll.','Sleep at night.'],
+  comp:['Pay fairly.','See the cost first.'], expenses:['Claim it.','Get it back.'], performance:['Set the goal.','Watch it move.'],
+  learning:['Learn something','this week.'], careers:['Know who is','ready next.'], engage:['Notice good work.','Say so.'],
+  service:['Ask once.','Get an answer.'], analytics:['See the pattern.','Plan ahead.'], platform:['Your rules.','Locked down.'],
+};
+modules.forEach(m => m.headline = HEADLINES[m.id]);
+
+/* ---------- home ---------- */
+let view = 'team', open = 0;
+const waiting = () => [
+  ...S.leaves.filter(l => l.status === 'Pending').map(l => ({tag:'Leave', name:person(l.emp).name, card:`${l.days} day(s) from ${l.from}`, title:`${l.type} leave`, text:l.reason, yes:`leave-set|${l.id}:Approved`, no:`leave-set|${l.id}:Rejected`})),
+  ...S.claims.filter(c => c.status === 'Pending').map(c => ({tag:'Expense', name:person(c.emp).name, card:money(c.amt), title:`${c.cat} claim`, text:c.note, yes:`claim-set|${c.id}:Approved`, no:`claim-set|${c.id}:Rejected`})),
+  ...S.trips.map((t,i) => ({t,i})).filter(x => x.t.status === 'Pending').map(({t,i}) => ({tag:'Travel', name:t.who, card:t.when, title:`Trip to ${t.to}`, text:'Needs approval before booking.', yes:`trip-ok|${i}`})),
+];
+const cell = (tag, name, card, title, text, foot) => `<article class="cell"><div class="float"><span class="who">${av(name)}<span><b>${esc(name)}</b><small>${esc(card)}</small></span></span><div class="foot">${foot}</div></div><span class="eyebrow">${tag}</span><h4>${esc(title)}</h4><p>${esc(text)}</p></article>`;
+const teamCells = () => waiting().map(w => cell(w.tag, w.name, w.card, w.title, w.text, btn('Approve','quick',w.yes,'sm pri') + (w.no ? btn('Reject','quick',w.no,'sm') : ''))).join('') || '<div class="empty">All caught up. No pending approvals.</div>';
+const myCells = () => {
+  const me = person(S.me).name, left = S.leaveBal.Annual.total - S.leaveBal.Annual.used, goal = S.goals[0];
+  return cell('Leave', me, `${left} annual days left`, 'Plan some time off', 'Weekends and holidays are not counted.', btn('Apply','leave-new','','sm pri'))
+    + cell('Pay', me, 'November 2026', 'Your payslip is ready', 'See earnings and deductions.', btn('View payslip','payslip',S.me,'sm pri'))
+    + cell('Goals', me, `${goal.p}% complete`, goal.t, 'Update progress as it moves.', btn('Update','go','performance:0','sm pri'));
+};
+const EXPLORE = [
+  ['People','users','Records, hiring, onboarding and exits in one place.', () => [S.candidates.length,'candidates in the pipeline', S.stages.map(s => [s, S.candidates.filter(c => c.stage === s).length]),'talent']],
+  ['Time and pay','wallet','Attendance and leave flow straight into the salary run.', () => [S.payStep >= 5 ? '100%' : S.payStep * 20 + '%','of December payroll complete', ['Lock attendance','Review','Calculate','Approve','Pay'].map((s,i) => [s, i < S.payStep ? 1 : 0]),'payroll']],
+  ['Growth','chart','Goals, learning and succession, so people see a path.', () => [Math.round(S.goals.reduce((a,g) => a+g.p,0) / S.goals.length) + '%','average goal progress', S.goals.map(g => [g.t, g.p]),'performance']],
+  ['Service','help','Questions, tickets and grievances with a clear owner.', () => { const st = ['Open','In progress','Resolved']; return [S.tickets.filter(t => t.status !== 'Resolved').length,'tickets still open', st.map(s => [s, S.tickets.filter(t => t.status === s).length]),'service']; }],
+];
+const preview = () => { const [big,label,rows,to] = EXPLORE[open][3](), max = Math.max(...rows.map(r => r[1]), 1);
+  return `<div class="big">${big}</div><p class="muted">${label}</p><div style="margin:16px 0">${rows.map(([l,v]) => `<div class="row"><span style="width:45%">${esc(l)}</span><span class="grow">${bar(v / max * 100)}</span></div>`).join('')}</div>${btn('Open →','go',to,'pri')}`; };
+
+function home() {
+  const n = waiting().length, me = person(S.me), first = me.name.split(' ')[0], h = new Date().getHours();
+  const nums = [['Leave requests', S.leaves.filter(l => l.status === 'Pending').length, 'leave:1'], ['Expense claims', S.claims.filter(c => c.status === 'Pending').length, 'expenses:0'],
+    ['Open tickets', S.tickets.filter(t => t.status !== 'Resolved').length, 'service:1'], ['People', S.people.length, 'core:0']];
+  return `<section class="hello">
+    <div class="seg"><span>Home for</span>${[['team','My team'],['me','Me']].map(([k,l]) => `<button class="${view===k?'on':''}" data-act="home-view" data-arg="${k}" aria-pressed="${view===k}">${l}</button>`).join('')}</div>
+    <span class="eyebrow">${new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long', year:'numeric'})}</span>
+    <h1>Workforce overview.<em>${view === 'me' ? 'Your own work, in one place.' : n ? `${n} item${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} your action.` : 'Nothing needs your action.'}</em></h1>
+    <p>${h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'}, ${esc(first)}. Review approvals, payroll and compliance deadlines for your organisation.</p>
+    <div class="cta"><button class="btn go" data-act="punch"><b>→</b>${S.clockedAt ? 'Clock out' : 'Clock in'}<span class="mono-time js-timer">${HX.home.elapsed()}</span></button>${btn('Apply for leave','leave-new')}</div>
+  </section>
+  <div class="wrap"><div class="bento">${view === 'team' ? teamCells() : myCells()}${view === 'team' && n % 3 ? Array(3 - n % 3).fill('<div class="cell"></div>').join('') : ''}</div></div>
+  <section class="band"><div class="wrap"><h2>Your company today.<br>One screen, no digging.</h2><div class="nums">${nums.map(([k,v,to]) => `<button data-act="go" data-arg="${to}"><strong>${v}</strong><span>${k} →</span></button>`).join('')}</div></div></section>
+  <section class="wrap sect"><span class="eyebrow">Explore</span><h2>Everything HR does.<br>Pick a thread.</h2>
+    <div class="explore"><div class="acc">${EXPLORE.map(([t,i,d],k) => `<div class="${k===open?'on':''}"><button class="h" data-act="explore" data-arg="${k}" aria-expanded="${k===open}">${icon(i)}${t}</button><div class="more">${d}</div></div>`).join('')}</div><div class="preview">${preview()}</div></div></section>
+  <section class="wrap">${S.announcements.map((a,i) => `<div class="row ann" data-ann="${i}"><span class="grow"><b>${esc(a.t)}</b><small>${esc(a.b)} · ${a.d}</small></span>${a.ack ? pill('Read','good') : btn('Mark read','ann-ack',i,'sm')}</div>`).join('')}</section>`;
+}
+modules.find(m => m.id === 'home').tabs = [['Home', home]];
+A['home-view'] = v => { view = v; refresh(); };
+A.explore = k => { open = +k; refresh(); };
+hooks.push((animate, el) => el.classList.toggle('is-home', (location.hash.slice(2) || 'home') === 'home'));
+
+/* entry animations are decoration: drop them after a moment so content can never stay hidden if frames pause */
+let settle;
+hooks.push((animate, el) => { clearTimeout(settle); if (animate) settle = setTimeout(() => el.classList.remove('enter'), 1300); });
+
+/* ---------- a grid square lights up under the cursor ---------- */
+const glow = document.createElement('div'); glow.className = 'glow'; glow.hidden = true; document.body.append(glow);
+document.addEventListener('pointermove', e => {
+  const hero = e.target.closest?.('.hello');
+  glow.hidden = !hero; if (!hero) return;
+  const x0 = (document.documentElement.clientWidth - 64) / 2 % 64; /* matches the centred background grid */
+  glow.style.left = Math.floor((e.pageX - x0) / 64) * 64 + x0 + 1 + 'px';
+  glow.style.top = Math.floor(e.pageY / 64) * 64 + 1 + 'px';
+});
+})();

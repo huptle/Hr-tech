@@ -1,0 +1,44 @@
+/* Dark mode: same layout, brand navy surfaces, lighter blues for contrast. */
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#0f1118;--surface:#171a24;--raised:#1e2230;--tint:#212635;--line:#2a2f40;
+  --ink:#eef0f7;--ink-2:#bcc1d1;--ink-3:#8f95a8;
+  --hi:#38477d;--hi-soft:#1d2440;
+  --brand-900:#dfe6ff;--brand-800:#b9c8f5;--brand-700:#6a8fe0;--brand-300:#4b5a86;--brand-100:#2a3250;--brand-50:#212738;
+  --good:#6fd3a8;--good-bg:#12352a;--warn:#f0c26a;--warn-bg:#3a2d10;--bad:#ff9d94;--bad-bg:#41201e;
+  --s1:#6a8fe0;--s2:#cc6a2a;--s3:#1d9e77;--s4:#b062a8;
+}
+[data-theme=dark] body{background-color:var(--bg)}
+[data-theme=dark] #topbar{background-color:var(--surface)}
+[data-theme=dark] :is(.card:not(.hero),.cell,.acc,.preview,.bento .empty,.letter,.day,.tree .node,input,select,textarea){background-color:var(--surface)}
+[data-theme=dark] :is(.drawer,.modal,.tray,.float,.tile,.chip,.btn.sm,.searchbtn kbd){background-color:var(--raised)}
+[data-theme=dark] .dockbar{background:rgba(30,34,48,.92)}
+[data-theme=dark] :is(.tabs .ink,.seg button.on){background:#333a52}
+[data-theme=dark] .cell:hover{background:#1b1f2b}
+[data-theme=dark] .bento .cell .float{box-shadow:0 18px 36px rgba(0,0,0,.45)}
+[data-theme=dark] .card:not(.hero):hover{border-color:#3d445c}
+[data-theme=dark] .day.we{background-color:var(--bg)}[data-theme=dark] .day.hol{background-color:var(--warn-bg)}
+[data-theme=dark] .head h1 span,[data-theme=dark] .hello h1 em{color:#626980}
+[data-theme=dark] .hello h1 .av{box-shadow:0 0 0 .2em var(--bg),0 0 0 .24em var(--line)}
+[data-theme=dark] .bar{background:#2b3042}[data-theme=dark] .bar i{background:#a9bcf5}
+[data-theme=dark] .switch{background:#434a60}[data-theme=dark] .switch[aria-checked=true]{background:var(--brand-700)}
+
+/* solid "ink" controls flip to light, so their text turns dark */
+[data-theme=dark] :is(.btn.pri,.chip.on,.card.hero .btn,.dockbar button.open,.toast,.toast.undo button){color:#11131a}
+[data-theme=dark] #tip{color:#11131a}
+[data-theme=dark] :is(.chip.on,.card.hero .btn){background:var(--ink)}
+[data-theme=dark] .btn.pri{background:var(--ink)}[data-theme=dark] .btn.pri:hover{background:var(--brand-800)}
+[data-theme=dark] .btn.sm.pri{background:var(--hi);color:var(--ink);border-color:var(--brand-700)}
+[data-theme=dark] .band .nums button:hover{background:#eef0f7;color:#11131a}
+[data-theme=dark] :is(.step.ok i,.shift.sh-N,.lvl.l4){color:#0f1118}
+[data-theme=dark] .step i{background:var(--surface)}[data-theme=dark] .step.ok i{background:var(--brand-700)}
+
+[data-theme=dark] #topbar .logo rect{fill:#eef0f7}[data-theme=dark] #topbar .logo path{fill:#243456}
+[data-theme=dark] .chart circle{stroke:var(--surface)}
+[data-theme=dark] .chart path[data-tip]:hover{fill:#a9bcf5}
+[data-theme=dark] .sh-M{background:#1f3157;color:#b8ceff}[data-theme=dark] .sh-E{background:#43291a;color:#ffc9a3}
+[data-theme=dark] .sh-N{background:#b9c8f5}[data-theme=dark] .sh-O{background:#252a39;color:var(--ink-3)}
+[data-theme=dark] .l1{background:#252a39;color:var(--ink-2)}[data-theme=dark] .l2{background:#34406a;color:#e6ebff}
+[data-theme=dark] .l3{background:#55699f;color:#fff}[data-theme=dark] .l4{background:#b9c8f5}
+[data-theme=dark] .dot,[data-theme=dark] .dockbar em{background:#c2483f;color:#fff}
+[data-theme=dark] #bot{background-color:var(--raised)}
