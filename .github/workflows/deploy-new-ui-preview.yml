@@ -134,11 +134,15 @@ jobs:
                 echo "APP_PORT=3005"
                 echo "POSTGRES_PASSWORD=${PGPW}"
                 echo "POSTGRES_DB=hr_tech"
-                echo "DATABASE_URL=postgresql://postgres:${PGPW}@db:5432/hr_tech?schema=public"
+                echo "DATABASE_URL=postgresql://postgres:${PGPW}@huptle-newui-db-1:5432/hr_tech?schema=public"
                 echo "AUTH_SECRET=$(openssl rand -hex 32)"
               } > .env
               echo "Created preview .env"
             fi
+
+            # NUI-0b: the HR Desk network also has a service called "db" (MariaDB), so use this
+            # preview's own database container name instead of "db" (fixes P1001 on start).
+            sed -i 's#@db:5432/#@huptle-newui-db-1:5432/#' .env
 
             # Replace or add one KEY=value line in .env (value never printed to the log).
             setenv() {
@@ -164,17 +168,18 @@ jobs:
             APP_PORT=$(grep '^APP_PORT=' .env | cut -d= -f2 || true)
             export DOCKER_IMAGE APP_PORT="${APP_PORT:-3005}"
             $P pull app
-            $P up -d --no-build db app
+            $P up -d --no-build db
+            $P up -d --no-build --force-recreate app   # NUI-0b: always pick up .env changes
             docker image prune -f >/dev/null 2>&1 || true
 
             echo "Checking the preview on port ${APP_PORT}..."
             ok=0
             for i in $(seq 1 24); do
-              S=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${APP_PORT}/hrms-app/login.html" || echo 000)
+              S=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${APP_PORT}/hrms-app/login.html" || true)
               [ "$S" = 200 ] && ok=1 && break
               sleep 5
             done
-            API=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${APP_PORT}/api/v1/me" || echo 000)
+            API=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${APP_PORT}/api/v1/me" || true)
             echo "New UI sign-in page: HTTP ${S}   /api/v1/me without session: HTTP ${API} (expected 401)"
             if [ "$ok" != 1 ] || [ "$API" != 401 ]; then
               $P ps
