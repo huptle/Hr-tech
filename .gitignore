@@ -45,3 +45,6 @@ next-env.d.ts
 /prisma/dev.db-journal
 
 sample
+
+# NUI-1: generated copy of UI/ (made by scripts/copy-ui.mjs)
+/public/hrms-app/

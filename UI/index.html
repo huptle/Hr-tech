@@ -9,10 +9,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/dark.css">
-<script>
-/* demo gate: send visitors without a session to the sign-in page */
-try { if (!localStorage.getItem('huptle-session')) location.replace('login.html'); } catch (e) {}
-</script>
+<!-- NUI-1: the demo localStorage gate is removed; HuptleAPI.boot() checks the real session -->
 <script>
 /* set before first paint so dark mode never flashes white */
 try { document.documentElement.dataset.theme = localStorage.getItem('huptle-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {}
@@ -41,6 +38,7 @@ try { document.documentElement.dataset.theme = localStorage.getItem('huptle-them
 <script src="js/features-1.js"></script>
 <script src="js/features-2.js"></script>
 <script src="js/auth.js"></script>
-<script>HX.start();</script>
+<script src="js/api.js"></script><!-- NUI-1 -->
+<script>HuptleAPI.boot().then(ok => { if (ok) HX.start(); });</script><!-- NUI-1 -->
 </body>
 </html>

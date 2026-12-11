@@ -6,12 +6,15 @@ window.HX = (() => {
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
   S = Object.assign(structuredClone(window.SEED), S || {});
   if (S.chat?.[0] && !S.chat[0].me) S.chat[0] = structuredClone(window.SEED.chat[0]);
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  /* NUI-1: live data from the server (signed-in user, employees) is never saved in the browser */
+  const LIVE_KEYS = ['live','self','me','staff'];
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(S).filter(([k]) => !LIVE_KEYS.includes(k))))); } catch (e) {} };
 
   const $ = (q, el = document) => el.querySelector(q);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money = n => S.currency + ' ' + Math.round(n).toLocaleString(S.currency === '₹' ? 'en-IN' : 'en-US');
-  const person = id => S.people.find(p => p.id === id);
+  /* NUI-1: also look in live employees (S.staff) and fall back to the signed-in user (S.self) */
+  const person = id => (S.staff || []).find(p => p.id === id) || S.people.find(p => p.id === id) || (S.self && S.self.id === id ? S.self : null) || {id, name: String(id || 'Unknown'), role:'', dept:'', loc:'', pay:0};
   const initials = n => esc(n.split(' ').map(w => w[0]).slice(0,2).join(''));
   const av = (n, lg) => `<span class="av${lg ? ' lg' : ''}">${initials(n)}</span>`;
   const who = (n, sub) => `<span class="who">${av(n)}<span><b>${esc(n)}</b><small>${esc(sub || '')}</small></span></span>`;

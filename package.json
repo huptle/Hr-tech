@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "docs:pdf": "node scripts/build-pdf.mjs",
+    "predev": "node scripts/copy-ui.mjs",
     "dev": "prisma generate && next dev --webpack",
+    "prebuild": "node scripts/copy-ui.mjs",
     "build": "prisma generate && next build --webpack",
     "start": "next start",
     "lint": "eslint",

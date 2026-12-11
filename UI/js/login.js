@@ -3,10 +3,10 @@
 (() => {
   const A = window.HuptleAuth;
   const $ = (s, r = document) => r.querySelector(s);
-  const DEMO_USER = 'rahul.verma@huptle.com';
   const enter = () => location.replace('index.html#/home');
 
-  if (A.get()) return enter();            // already signed in
+  /* NUI-1: already signed in on the server? go straight to the app */
+  fetch('/api/v1/me', { credentials: 'same-origin' }).then(r => { if (r.ok) enter(); }).catch(() => {});
 
   /* theme toggle: same storage key as the app */
   const sun = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
@@ -25,14 +25,10 @@
   });
   paintTheme();
 
-  /* Google and Microsoft: no real provider connection yet, so this signs in the demo user */
+  /* NUI-1: Google and Microsoft are not connected yet; point people to email sign-in instead of a demo user */
   document.querySelectorAll('[data-sso]').forEach(btn => btn.addEventListener('click', () => {
-    const via = btn.dataset.sso;
-    document.querySelectorAll('[data-sso],.mail').forEach(b => b.disabled = true);
-    const icon = btn.querySelector('svg'); const spin = document.createElement('span'); spin.className = 'spin';
-    icon.replaceWith(spin);
-    btn.lastElementChild.textContent = `Connecting to ${via}…`;
-    setTimeout(() => { A.signIn(DEMO_USER, via); enter(); }, 900);
+    const note = $('#sso-note');
+    if (note) { note.innerHTML = `<b>${btn.dataset.sso} sign-in is not available yet.</b> Use Sign in with Email with your Huptle HR account.`; note.classList.add('on'); }
   }));
 
   /* email and password */
@@ -51,8 +47,13 @@
       if (!A.validEmail(v)) { email.setAttribute('aria-invalid', 'true'); email.focus(); return show('Enter a valid work email, like name@company.com.'); }
       if (pass.value.length < 8) { pass.setAttribute('aria-invalid', 'true'); pass.focus(); return show('Your password must be at least 8 characters.'); }
       go.disabled = true;
+      const label = go.innerHTML;
       go.innerHTML = '<span class="spin"></span><span>Signing in…</span>';
-      setTimeout(() => { A.signIn(v.toLowerCase(), 'email'); enter(); }, 800);
+      /* NUI-1: real sign-in against the HR portal accounts */
+      A.signIn(v.toLowerCase(), pass.value).then(error => {
+        if (!error) return enter();
+        go.disabled = false; go.innerHTML = label; pass.value = ''; pass.focus(); show(error);
+      });
     });
     email.focus();
   }

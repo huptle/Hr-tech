@@ -1,0 +1,58 @@
+/* eslint-disable -- static UI scripts, not part of the Next.js app */
+/* NUI-1: connection between the new UI and the server (/api/v1 on the same address).
+   - boot(): checks the real session and loads the signed-in user before the app starts
+   - get()/post(): JSON calls; a 401 sends the user back to the sign-in page
+   - screens that are not connected to a backend yet get a "Sample data" label */
+window.HuptleAPI = (() => {
+  const toLogin = () => location.replace('login.html');
+
+  async function request(method, url, body) {
+    let r;
+    try {
+      r = await fetch(url, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    } catch (e) {
+      throw new Error('Cannot reach the server. Check your connection.');
+    }
+    if (r.status === 401) { toLogin(); throw new Error('Your session has ended. Please sign in again.'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
+    return j;
+  }
+  const get = url => request('GET', url);
+  const post = (url, body) => request('POST', url, body);
+
+  /* Screens connected to a real backend. Everything else shows the "Sample data" label. */
+  const LIVE = new Set();
+  const isLive = key => LIVE.has(key);
+
+  function markSample() {
+    const style = document.createElement('style');
+    style.textContent = '.nui-sample{display:inline-flex;gap:6px;align-items:center;margin:0 0 12px;padding:4px 10px;border-radius:999px;font-size:12px;background:var(--tint,#eef1f7);color:var(--ink-2,#555)}.nui-sample b{color:var(--ink,#222)}';
+    document.head.appendChild(style);
+    HX.hooks.push((animate, view, key) => {
+      if (isLive(key) || view.querySelector('.nui-sample')) return;
+      view.insertAdjacentHTML('afterbegin', '<div class="nui-sample" role="note"><b>Sample data</b> This screen is not connected to the backend yet.</div>');
+    });
+  }
+
+  async function boot() {
+    const S = HX.S;
+    let me;
+    try {
+      me = await get('/api/v1/me');
+    } catch (e) {
+      if (!/session/.test(e.message)) document.getElementById('view').innerHTML = `<div class="card" style="margin:24px">${HX.esc(e.message)}</div>`;
+      return false;
+    }
+    const u = me.user;
+    S.live = { user: u };
+    /* the signed-in user; replaced by their employee record when Core HR is connected */
+    S.self = { id: 'me', name: u.name || u.email, role: u.designation || '', dept: u.company || '', loc: '', pay: 0, email: u.email };
+    S.me = 'me';
+    S.viewRole = u.isAdmin ? 'Admin' : 'HR';
+    markSample();
+    return true;
+  }
+
+  return { get, post, boot, LIVE, isLive };
+})();

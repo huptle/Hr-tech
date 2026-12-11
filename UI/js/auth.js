@@ -5,9 +5,15 @@
    the server issue the session. Passwords are never stored. */
 window.HuptleAuth = (() => {
   const KEY = 'huptle-session';
-  const get = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
-  const signIn = (email, via) => localStorage.setItem(KEY, JSON.stringify({ email, via, at: Date.now() }));
-  const signOut = () => { localStorage.removeItem(KEY); location.replace('login.html'); };
+  /* NUI-1: the session is an httpOnly cookie set by the server; nothing about it is kept in localStorage */
+  const get = () => (window.HX && HX.S.live && HX.S.live.user) || null;
+  const signIn = async (email, password) => {
+    const r = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ email, password }) });
+    if (r.ok) { try { localStorage.removeItem(KEY); } catch (e) {} return null; }
+    const j = await r.json().catch(() => ({}));
+    return j.error || 'Sign-in failed. Try again.';
+  };
+  const signOut = async () => { try { await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) {} location.replace('login.html'); };
   const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
   return { get, signIn, signOut, validEmail };
 })();

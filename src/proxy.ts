@@ -15,6 +15,10 @@ const SESSION_OPTIONAL_PATHS = new Set([
   "/api/integrations/candidate-apply",
   "/api/integrations/public-jobs",
   "/api/integrations/job-recommendations",
+  // NUI-1: new UI sign-in pages and sign-in endpoint
+  "/hrms-app/login.html",
+  "/hrms-app/login-email.html",
+  "/api/v1/auth/login",
 ]);
 
 function getSecret(): Uint8Array | null {
@@ -43,6 +47,16 @@ export async function proxy(req: NextRequest) {
   const authed = await hasValidSession(req);
 
   if (!authed && !allowWithoutSession) {
+    // NUI-1: the new UI's API answers 401 (not a redirect), and its pages go to its own sign-in
+    if (pathname.startsWith("/api/v1/")) {
+      return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+    }
+    if (pathname.startsWith("/hrms-app")) {
+      const login = req.nextUrl.clone();
+      login.pathname = "/hrms-app/login.html";
+      login.search = "";
+      return NextResponse.redirect(login);
+    }
     const url = req.nextUrl.clone();
     url.pathname = "/signin";
     url.searchParams.set("next", pathname);
