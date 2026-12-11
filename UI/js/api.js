@@ -22,7 +22,20 @@ window.HuptleAPI = (() => {
   const post = (url, body) => request('POST', url, body);
 
   /* Screens connected to a real backend. Everything else shows the "Sample data" label. */
-  const LIVE = new Set();
+  /* NUI-2: Core HR Directory, Org chart and Letters (tabs 0-2) use Frappe HR */
+  const LIVE = new Set(['core:0', 'core:1', 'core:2']);
+
+  /* NUI-2: live employees from Frappe HR; never stored in the browser (see LIVE_KEYS in core.js) */
+  async function loadStaff() {
+    const S = HX.S;
+    try {
+      const r = await get('/api/v1/employees');
+      S.staff = r.people; S.liveError = null;
+      if (r.meId) S.me = r.meId;
+    } catch (e) {
+      S.staff = []; S.liveError = e.message;
+    }
+  }
   const isLive = key => LIVE.has(key);
 
   function markSample() {
@@ -50,9 +63,10 @@ window.HuptleAPI = (() => {
     S.self = { id: 'me', name: u.name || u.email, role: u.designation || '', dept: u.company || '', loc: '', pay: 0, email: u.email };
     S.me = 'me';
     S.viewRole = u.isAdmin ? 'Admin' : 'HR';
+    await loadStaff(); /* NUI-2 */
     markSample();
     return true;
   }
 
-  return { get, post, boot, LIVE, isLive };
+  return { get, post, boot, LIVE, isLive, loadStaff };
 })();
