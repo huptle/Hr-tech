@@ -1,0 +1,184 @@
+# NUI-0: preview of the new UI branch on its own port, so the team can test it on the server.
+#
+#   push to feat/new-ui-backend (or "Run workflow") → lint + tests + build → image :newui-<sha>
+#   → deploy to /opt/portal/Hr-tech-newui as compose project "huptle-newui"
+#   → http://<VPS>:3005/hrms-app   (port can be changed with APP_PORT in that folder's .env)
+#
+# Never touches production (3000/3002), dev (3001/3003), the client site (8090) or HR Desk (8091).
+# Own database: the preview has its own Postgres container and volume, created empty on first deploy.
+#
+# Secrets used (already set for the other workflows): VPS_HOST, VPS_USER, VPS_SSH_KEY, GHCR_USER, GHCR_READ_TOKEN.
+# Optional secrets for the Frappe HR connection: HRMS_API_KEY, HRMS_API_SECRET
+#   (API key of the integration user on 8091). When set, they are written to the preview .env on each deploy.
+
+name: Preview / New UI
+
+on:
+  push:
+    branches: [feat/new-ui-backend]
+  workflow_dispatch:
+
+concurrency:
+  group: preview-newui
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run automated test suite
+        run: npm test
+
+      - name: Build
+        env:
+          DATABASE_URL: postgresql://build:build@build:5432/build?schema=public
+          AUTH_SECRET: build-time-placeholder-secret-not-used-at-runtime
+        run: npm run build
+
+  build-hr:
+    needs: ci
+    runs-on: ubuntu-latest
+    outputs:
+      docker_image: ${{ steps.meta.outputs.docker_image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Image ref (preview tag)
+        id: meta
+        run: |
+          lower=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "docker_image=ghcr.io/${lower}:newui-${{ github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push HR app (new UI preview)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.docker_image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-preview:
+    needs: build-hr
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ensure preview folder exists on VPS
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: mkdir -p /opt/portal/Hr-tech-newui
+
+      - name: Copy docker-compose.yml to VPS (preview)
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: docker-compose.yml
+          target: /opt/portal/Hr-tech-newui
+
+      - name: Deploy preview over SSH
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          DOCKER_IMAGE: ${{ needs.build-hr.outputs.docker_image }}
+          GHCR_USER: ${{ secrets.GHCR_USER }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          HRMS_API_KEY: ${{ secrets.HRMS_API_KEY }}
+          HRMS_API_SECRET: ${{ secrets.HRMS_API_SECRET }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: DOCKER_IMAGE,GHCR_USER,GHCR_READ_TOKEN,HRMS_API_KEY,HRMS_API_SECRET
+          script: |
+            set -eu
+            cd /opt/portal/Hr-tech-newui
+            P="docker compose -p huptle-newui"
+
+            # First deploy only: create .env with its own random database password and sign-in secret.
+            if [ ! -f .env ]; then
+              umask 077
+              PGPW=$(openssl rand -hex 24)
+              {
+                echo "APP_PORT=3005"
+                echo "POSTGRES_PASSWORD=${PGPW}"
+                echo "POSTGRES_DB=hr_tech"
+                echo "DATABASE_URL=postgresql://postgres:${PGPW}@db:5432/hr_tech?schema=public"
+                echo "AUTH_SECRET=$(openssl rand -hex 32)"
+              } > .env
+              echo "Created preview .env"
+            fi
+
+            # Replace or add one KEY=value line in .env (value never printed to the log).
+            setenv() {
+              grep -v "^$1=" .env > .env.tmp || true
+              printf '%s=%s\n' "$1" "$2" >> .env.tmp
+              mv .env.tmp .env && chmod 600 .env
+            }
+            if [ -n "${HRMS_API_KEY:-}" ] && [ -n "${HRMS_API_SECRET:-}" ]; then
+              setenv HRMS_API_KEY "$HRMS_API_KEY"
+              setenv HRMS_API_SECRET "$HRMS_API_SECRET"
+            fi
+
+            # Reach HR Desk (8091) over the Docker network instead of the public IP, when that stack is running.
+            if docker network inspect huptle-hrms_default >/dev/null 2>&1; then
+              printf 'services:\n  app:\n    networks: [hrnet, hrms]\nnetworks:\n  hrms:\n    external: true\n    name: huptle-hrms_default\n' > docker-compose.override.yml
+              grep -q '^HRMS_INTERNAL_URL=' .env || setenv HRMS_INTERNAL_URL "http://huptle-hrms-frontend-1:8080"
+            else
+              echo "WARN: HR Desk network huptle-hrms_default not found; set HRMS_INTERNAL_URL in .env by hand"
+              rm -f docker-compose.override.yml
+            fi
+
+            printf '%s' "$GHCR_READ_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            APP_PORT=$(grep '^APP_PORT=' .env | cut -d= -f2 || true)
+            export DOCKER_IMAGE APP_PORT="${APP_PORT:-3005}"
+            $P pull app
+            $P up -d --no-build db app
+            docker image prune -f >/dev/null 2>&1 || true
+
+            echo "Checking the preview on port ${APP_PORT}..."
+            ok=0
+            for i in $(seq 1 24); do
+              S=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${APP_PORT}/hrms-app/login.html" || echo 000)
+              [ "$S" = 200 ] && ok=1 && break
+              sleep 5
+            done
+            API=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${APP_PORT}/api/v1/me" || echo 000)
+            echo "New UI sign-in page: HTTP ${S}   /api/v1/me without session: HTTP ${API} (expected 401)"
+            if [ "$ok" != 1 ] || [ "$API" != 401 ]; then
+              $P ps
+              docker logs --tail 40 huptle-newui-app-1 2>&1 || true
+              exit 1
+            fi
+            echo "Preview is up: http://<server>:${APP_PORT}/hrms-app"
