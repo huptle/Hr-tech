@@ -7,7 +7,7 @@ window.HX = (() => {
   S = Object.assign(structuredClone(window.SEED), S || {});
   if (S.chat?.[0] && !S.chat[0].me) S.chat[0] = structuredClone(window.SEED.chat[0]);
   /* NUI-1: live data from the server (signed-in user, employees) is never saved in the browser */
-  const LIVE_KEYS = ['live','self','me','staff'];
+  const LIVE_KEYS = ['live','self','me','staff','liveError'];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(S).filter(([k]) => !LIVE_KEYS.includes(k))))); } catch (e) {} };
 
   const $ = (q, el = document) => el.querySelector(q);
@@ -131,7 +131,7 @@ window.HX = (() => {
   function searchItems() {
     return [
       ...modules.flatMap(m => [[m.title, 'Module', () => go(m.id)], ...(m.tabs.length > 1 ? m.tabs.map((t,i) => [`${m.title}: ${t[0]}`, 'Screen', () => go(m.id, i)]) : [])]),
-      ...S.people.map(p => [p.name, p.role, () => actions.profile(p.id)]),
+      ...(S.staff || S.people).map(p => [p.name, p.role, () => actions.profile(p.id)]), /* NUI-2: search live employees */
       ...(window.HX.searchExtra?.() || []),
       ['Switch light or dark mode','Action',() => actions.theme()],
       ['Apply for leave','Action',() => actions['leave-new']()], ['Claim an expense','Action',() => actions['claim-new']()], ['Raise an HR ticket','Action',() => actions['ticket-new']()],

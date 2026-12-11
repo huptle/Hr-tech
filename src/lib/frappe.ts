@@ -1,0 +1,85 @@
+// NUI-2: server-side client for the Frappe HR backend (HR Desk on 8091).
+// Runs only on the server. The API key never reaches the browser.
+import "server-only";
+
+export class FrappeError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function baseUrl(): string {
+  // NUI-2: no hard-coded server address; set HRMS_INTERNAL_URL in .env
+  const url = process.env.HRMS_INTERNAL_URL?.trim();
+  if (!url) throw new FrappeError("HR backend is not configured (HRMS_INTERNAL_URL).", 503);
+  return url.replace(/\/$/, "");
+}
+
+function authHeader(): string {
+  const key = process.env.HRMS_API_KEY?.trim();
+  const secret = process.env.HRMS_API_SECRET?.trim();
+  if (!key || !secret) throw new FrappeError("HR backend is not configured (HRMS_API_KEY / HRMS_API_SECRET).", 503);
+  return `token ${key}:${secret}`;
+}
+
+export function frappeConfigured(): boolean {
+  return Boolean(process.env.HRMS_INTERNAL_URL?.trim() && process.env.HRMS_API_KEY?.trim() && process.env.HRMS_API_SECRET?.trim());
+}
+
+/** Pull a readable message out of a Frappe error response. */
+function frappeMessage(json: unknown, status: number): string {
+  const j = (json ?? {}) as { _server_messages?: string; message?: string; exception?: string; exc_type?: string };
+  try {
+    if (j._server_messages) {
+      const list = JSON.parse(j._server_messages) as string[];
+      const first = list.map((m) => {
+        try { return (JSON.parse(m) as { message?: string }).message ?? m; } catch { return m; }
+      })[0];
+      if (first) return String(first).replace(/<[^>]+>/g, "");
+    }
+  } catch { /* fall through */ }
+  if (j.exception) return String(j.exception).split("\n")[0].replace(/^[\w.]+:\s*/, "");
+  if (typeof j.message === "string") return j.message;
+  return `HR backend error (HTTP ${status})`;
+}
+
+async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 15000): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  headers.set("Authorization", authHeader());
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl()}${path}`, { ...init, headers, cache: "no-store", signal: controller.signal });
+  } catch (err) {
+    throw new FrappeError(err instanceof Error && err.name === "AbortError" ? "HR backend timed out." : "HR backend is not reachable.", 502);
+  } finally {
+    clearTimeout(timer);
+  }
+  const json = (await res.json().catch(() => null)) as unknown;
+  if (!res.ok) throw new FrappeError(frappeMessage(json, res.status), res.status === 403 ? 403 : res.status === 404 ? 404 : res.status >= 500 ? 502 : 400);
+  return json as T;
+}
+
+/** GET /api/resource/<doctype> list. limit 0 = all rows. */
+export async function getList<T>(doctype: string, opts: { fields: string[]; filters?: unknown[]; orderBy?: string; limit?: number }): Promise<T[]> {
+  const p = new URLSearchParams({
+    fields: JSON.stringify(opts.fields),
+    limit_page_length: String(opts.limit ?? 0),
+  });
+  if (opts.filters) p.set("filters", JSON.stringify(opts.filters));
+  if (opts.orderBy) p.set("order_by", opts.orderBy);
+  const json = await call<{ data?: T[] }>(`/api/resource/${encodeURIComponent(doctype)}?${p.toString()}`);
+  return json.data ?? [];
+}
+
+/** POST /api/resource/<doctype> to create a record. */
+export async function insertDoc<T>(doctype: string, doc: Record<string, unknown>): Promise<T> {
+  const json = await call<{ data: T }>(`/api/resource/${encodeURIComponent(doctype)}`, { method: "POST", body: JSON.stringify(doc) });
+  return json.data;
+}

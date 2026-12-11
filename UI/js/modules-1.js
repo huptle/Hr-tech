@@ -44,34 +44,59 @@ HX.home = {waiting, elapsed};
 A['ann-ack'] = i => { S.announcements[i].ack = true; done(); };
 
 /* ---------- 1 Core HR ---------- */
-const people = () => S.people.filter(p => (ui.dept === 'All' || p.dept === ui.dept) && (p.name + p.role + p.loc).toLowerCase().includes(ui.q.toLowerCase()));
-const rows = () => table(['Employee','Department','Location','Manager','ID'], people().map(p => `<tr tabindex="0" data-act="profile" data-arg="${p.id}"><td>${who(p.name,p.role)}</td><td>${pill(p.dept)}</td><td>${esc(p.loc)}</td><td>${p.mgr ? esc(person(p.mgr).name) : '—'}</td><td class="muted">${p.id}</td></tr>`));
-I['emp-q'] = v => { ui.q = v; $('#emp-rows').innerHTML = rows(); };
+/* NUI-2: Core HR reads live employees from Frappe HR (S.staff, loaded by api.js) instead of sample people */
+const staff = () => S.staff || [];
+const liveErr = () => S.liveError ? card('Employees', `<p class="muted">Could not load employees: ${esc(S.liveError)}</p>`) : '';
+const people = () => staff().filter(p => (ui.dept === 'All' || p.dept === ui.dept) && (p.name + p.role + p.loc).toLowerCase().includes(ui.q.toLowerCase()));
+const rows = () => table(['Employee','Department','Location','Manager','ID'], people().map(p => `<tr tabindex="0" data-act="profile" data-arg="${esc(p.id)}"><td>${who(p.name,p.role)}</td><td>${pill(p.dept)}</td><td>${esc(p.loc)}</td><td>${p.mgr ? esc(person(p.mgr).name) : '—'}</td><td class="muted">${esc(p.id)}</td></tr>`) /* NUI-2: ids come from the server, so escape them */);
+I['emp-q'] = (v, el, type) => { if (type === 'change') return; /* NUI-2: redrawing on blur ate the first click on a row */ ui.q = v; $('#emp-rows').innerHTML = rows(); };
 I['emp-dept'] = v => { ui.dept = v; $('#emp-rows').innerHTML = rows(); };
-A.profile = id => { const p = person(id), reports = S.people.filter(x => x.mgr === id);
-  open(`<div class="who">${av(p.name,true)}<span><b style="font-size:18px">${esc(p.name)}</b><small>${esc(p.role)} · ${p.id}</small></span></div>
-  <div style="margin:16px 0">${[['Department',p.dept],['Location',p.loc],['Manager',p.mgr ? person(p.mgr).name : '—'],['Work email',p.name.toLowerCase().replace(' ','.') + '@example.com'],['Annual salary',money(p.pay*12)]].map(([k,v]) => `<div class="row"><span class="grow muted">${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+A.profile = id => { const p = person(id), isStaff = staff().some(x => x.id === id), reports = (isStaff ? staff() : S.people).filter(x => x.mgr === id); /* NUI-2 */
+  open(`<div class="who">${av(p.name,true)}<span><b style="font-size:18px">${esc(p.name)}</b><small>${esc(p.role)} · ${esc(p.id)}</small></span></div>
+  <div style="margin:16px 0">${[['Department',p.dept],['Location',p.loc],['Manager',p.mgr ? person(p.mgr).name : '—'],['Work email',isStaff ? (p.email || '—') : p.name.toLowerCase().replace(' ','.') + '@example.com'],...(isStaff ? [['Date of joining',p.joined || '—'],['Company',p.company || '—']] : []),['Annual salary',p.pay ? money(p.pay*12) : 'Not connected yet']] /* NUI-2 */.map(([k,v]) => `<div class="row"><span class="grow muted">${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
   ${reports.length ? `<h3>Direct reports</h3>${reports.map(r => `<div class="row">${who(r.name,r.role)}</div>`).join('')}` : ''}
-  <div class="foot">${btn('Payslip','payslip',id)}${btn('Generate letter','letter-for',id,'pri')}</div>`, 'drawer'); };
-A['emp-new'] = () => form('Add employee', [['name','Full name'],['role','Job title'],['dept','Department',['Engineering','Sales','People','Finance','Leadership']],['loc','Location'],['pay','Monthly salary','number']], v => {
-  const n = Math.max(...S.people.map(p => +p.id.slice(1))) + 1;
-  S.people.push({id:'E' + String(n).padStart(3,'0'), name:v.name.trim() || 'New employee', role:v.role, dept:v.dept, loc:v.loc, pay:+v.pay, mgr:'E002'}); toast('Employee added'); }, 'Add');
+  <div class="foot">${isStaff ? '' : btn('Payslip','payslip',id)}${btn('Generate letter','letter-for',id,'pri')}</div>`, 'drawer'); }; /* NUI-2: payslips are not connected yet */
+/* NUI-2: "Add employee" creates the record in Frappe HR (fields Frappe requires: name, gender, birth and joining dates) */
+A['emp-new'] = async () => {
+  let o;
+  try { o = await HuptleAPI.get('/api/v1/core/options'); } catch (e) { return toast(e.message); }
+  const sel = (n, list, blank) => `<select name="${n}">${blank ? `<option value="">${blank}</option>` : ''}${list.map(x => Array.isArray(x) ? `<option value="${esc(x[0])}">${esc(x[1])}</option>` : `<option>${esc(x)}</option>`).join('')}</select>`;
+  const f = (label, input) => `<label class="f">${label}${input}</label>`;
+  open(`<h2>Add employee</h2><form id="empform">
+    ${f('First name', '<input name="first_name" required maxlength="140">')}${f('Last name', '<input name="last_name" maxlength="140">')}
+    ${f('Gender', sel('gender', o.genders))}${f('Date of birth', '<input name="date_of_birth" type="date" required>')}
+    ${f('Date of joining', `<input name="date_of_joining" type="date" required value="${new Date().toISOString().slice(0,10)}">`)}
+    ${f('Designation', sel('designation', o.designations, '— Not set —'))}${f('Department', sel('department', o.departments.map(d => [d.value, d.label + (o.companies.length > 1 ? ' · ' + d.company : '')]), '— Not set —'))}
+    ${f('Reports to', sel('reports_to', staff().map(p => [p.id, `${p.name} (${p.id})`]), '— Nobody —'))}
+    ${o.companies.length > 1 ? f('Company', sel('company', o.companies)) : ''}${f('Work email', '<input name="company_email" type="email" maxlength="140">')}
+    <div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Add</button></div></form>`);
+  $('#empform').onsubmit = async e => {
+    e.preventDefault();
+    const b = e.target.querySelector('.btn.pri'); b.disabled = true;
+    try {
+      const r = await HuptleAPI.post('/api/v1/employees', Object.fromEntries(new FormData(e.target)));
+      await HuptleAPI.loadStaff(); close(); refresh(); toast(`Employee ${r.id} added`);
+    } catch (err) { b.disabled = false; toast(err.message); }
+  };
+};
 const closed = new Set();
-const reports = id => S.people.filter(x => x.mgr === id);
+const reports = id => staff().filter(x => x.mgr === id); /* NUI-2 */
 const under = id => reports(id).reduce((n,k) => n + 1 + under(k.id), 0);
 /* top-down tree; a team with no managers inside it is stacked in one column to save width */
 const tree = id => { const p = person(id), kids = reports(id), shut = closed.has(id), stacked = kids.every(k => !reports(k.id).length);
-  return `<li><div class="org-node ${p.mgr ? '' : 'top'}"><button class="org-card" data-act="profile" data-arg="${id}">${who(p.name,p.role)}<span class="org-dept">${esc(p.dept)}${kids.length ? ` · ${under(id)} in team` : ''}</span></button>
-    ${kids.length ? `<button class="org-tog" data-act="tree" data-arg="${id}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} reports of ${esc(p.name)}">${shut ? '+' + kids.length : '−'}</button>` : ''}</div>
+  return `<li><div class="org-node ${p.mgr ? '' : 'top'}"><button class="org-card" data-act="profile" data-arg="${esc(id)}">${who(p.name,p.role)}<span class="org-dept">${esc(p.dept)}${kids.length ? ` · ${under(id)} in team` : ''}</span></button>
+    ${kids.length ? `<button class="org-tog" data-act="tree" data-arg="${esc(id)}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} reports of ${esc(p.name)}">${shut ? '+' + kids.length : '−'}</button>` : ''}</div>
     ${kids.length && !shut ? `<ul class="${stacked ? 'stack' : ''}">${kids.map(k => tree(k.id)).join('')}</ul>` : ''}</li>`; };
-A['tree-all'] = mode => { closed.clear(); if (mode === 'shut') S.people.filter(p => p.mgr && reports(p.id).length).forEach(p => closed.add(p.id)); refresh(); };
+A['tree-all'] = mode => { closed.clear(); if (mode === 'shut') staff().filter(p => p.mgr && reports(p.id).length).forEach(p => closed.add(p.id)); refresh(); };
 A.tree = id => { closed.has(id) ? closed.delete(id) : closed.add(id); refresh(); };
-let letter = {type:'Experience letter', emp:'E006'};
-const letterText = () => { const p = person(letter.emp), d = new Date().toLocaleDateString('en-GB');
+let letter = {type:'Experience letter', emp:null};
+/* NUI-2: letters use the live employee record; company name comes from the employee's company */
+const letterText = () => { if (!staff().some(x => x.id === letter.emp)) letter.emp = staff()[0]?.id; if (!letter.emp) return 'No employees loaded yet.';
+  const p = person(letter.emp), d = new Date().toLocaleDateString('en-GB'), co = p.company || 'Huptle';
   const body = {'Experience letter':`This is to certify that ${p.name} (${p.id}) is employed with us as ${p.role} in the ${p.dept} department, based in ${p.loc}.`,
-    'Salary certificate':`This is to certify that ${p.name} (${p.id}), ${p.role}, draws a gross monthly salary of ${money(p.pay)}.`,
+    'Salary certificate':`This is to certify that ${p.name} (${p.id}), ${p.role}, draws a gross monthly salary of ${p.pay ? money(p.pay) : '[salary not connected yet]'}.`,
     'Address proof letter':`This is to confirm that ${p.name} (${p.id}) works from our ${p.loc} location as ${p.role}.`}[letter.type];
-  return `Huptle\n\nDate: ${d}\n\n${letter.type.toUpperCase()}\n\nTo whom it may concern,\n\n${body}\n\nThis letter is issued on request.\n\nFor Huptle,\n\n\nAuthorised signatory`; };
+  return `${co}\n\nDate: ${d}\n\n${letter.type.toUpperCase()}\n\nTo whom it may concern,\n\n${body}\n\nThis letter is issued on request.\n\nFor ${co},\n\n\nAuthorised signatory`; };
 I['letter-type'] = v => { letter.type = v; $('#letter').textContent = letterText(); };
 I['letter-emp'] = v => { letter.emp = v; $('#letter').textContent = letterText(); };
 A['letter-for'] = id => { letter.emp = id; close(); HX.go('core', 2); };
@@ -81,10 +106,10 @@ A['policy-ack'] = i => { S.policies[i][3] = true; done('Acknowledgement recorded
 register({id:'core', group:'People', icon:'users', title:'Core HR', desc:'Employee records, organisation, policies and letters',
   actions: () => btn('+ Add employee','emp-new','','pri'),
   tabs:[
-  ['Directory', () => card('Employees', `<div class="toolbar"><input data-in="emp-q" value="${esc(ui.q)}" placeholder="Search name, role, city" aria-label="Search employees"><select data-in="emp-dept" aria-label="Department">${['All',...new Set(S.people.map(p => p.dept))].map(d => `<option ${d===ui.dept?'selected':''}>${esc(d)}</option>`).join('')}</select></div><div id="emp-rows">${rows()}</div>`, S.people.length + ' people')],
-  ['Org chart', () => card('Reporting structure', `<div class="toolbar">${btn('Expand all','tree-all','open','sm')}${btn('Collapse teams','tree-all','shut','sm')}<span class="muted">Select a person to open their record</span></div>
-    <div class="org"><ul>${S.people.filter(p => !p.mgr).map(p => tree(p.id)).join('')}</ul></div>`, `${S.people.length} people`)],
-  ['Letters', () => `<div class="grid g2">${card('Generate a letter', `<label class="f">Letter type<select data-in="letter-type">${['Experience letter','Salary certificate','Address proof letter'].map(t => `<option ${t===letter.type?'selected':''}>${t}</option>`).join('')}</select></label><label class="f">Employee<select data-in="letter-emp">${S.people.map(p => `<option value="${p.id}" ${p.id===letter.emp?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>${btn('Copy text','letter-copy','','pri')}`)}<div class="letter" id="letter">${esc(letterText())}</div></div>`],
+  ['Directory', () => liveErr() || card('Employees', `<div class="toolbar"><input data-in="emp-q" value="${esc(ui.q)}" placeholder="Search name, role, city" aria-label="Search employees"><select data-in="emp-dept" aria-label="Department">${['All',...new Set(staff().map(p => p.dept))].map(d => `<option ${d===ui.dept?'selected':''}>${esc(d)}</option>`).join('')}</select></div><div id="emp-rows">${rows()}</div>`, staff().length + ' people')],
+  ['Org chart', () => liveErr() || card('Reporting structure', `<div class="toolbar">${btn('Expand all','tree-all','open','sm')}${btn('Collapse teams','tree-all','shut','sm')}<span class="muted">Select a person to open their record</span></div>
+    <div class="org"><ul>${staff().filter(p => !p.mgr).map(p => tree(p.id)).join('')}</ul></div>`, `${staff().length} people`)],
+  ['Letters', () => liveErr() || `<div class="grid g2">${card('Generate a letter', `<label class="f">Letter type<select data-in="letter-type">${['Experience letter','Salary certificate','Address proof letter'].map(t => `<option ${t===letter.type?'selected':''}>${t}</option>`).join('')}</select></label><label class="f">Employee<select data-in="letter-emp">${staff().map(p => `<option value="${esc(p.id)}" ${p.id===letter.emp?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>${btn('Copy text','letter-copy','','pri')}`)}<div class="letter" id="letter">${esc(letterText())}</div></div>`],
   ['Policies and SOPs', () => card('Documents', table(['Document','Type','Version','Your status'], S.policies.map((p,i) => `<tr><td><b>${p[0]}</b></td><td>${pill(p[1])}</td><td>${p[2]}</td><td>${p[3] ? pill('Acknowledged','good') : btn('Acknowledge','policy-ack',i,'sm')}</td></tr>`)))],
 ]});
 
