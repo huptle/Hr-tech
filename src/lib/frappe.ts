@@ -102,3 +102,8 @@ export async function callGet<T>(method: string, args: Record<string, string> = 
   const json = await call<{ message: T }>(`/api/method/${method}?${new URLSearchParams(args).toString()}`);
   return json.message;
 }
+
+// NUI-6: delete a draft (used to reject a draft request).
+export async function deleteDoc(doctype: string, name: string): Promise<void> {
+  await call<unknown>(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`, { method: "DELETE" });
+}
