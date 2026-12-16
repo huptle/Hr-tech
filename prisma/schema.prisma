@@ -232,3 +232,19 @@ model SchedulingCall {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }
+
+/// NUI-15: personal invites to the new UI. The link token is never stored, only its SHA-256 hash.
+model HrInvite {
+  id            String    @id @default(cuid())
+  email         String
+  name          String    @default("")
+  tokenHash     String    @unique
+  invitedById   String?
+  invitedByName String    @default("")
+  expiresAt     DateTime
+  acceptedAt    DateTime?
+  revokedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([email])
+}

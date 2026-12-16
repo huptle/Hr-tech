@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accept your invite · Huptle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/login.css">
+<script>
+try { document.documentElement.dataset.theme = localStorage.getItem('huptle-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {}
+</script>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="login.html" aria-label="Huptle">
+      <svg viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="3" fill="#fff"/><path fill="#3d507b" d="M8 6h4.500v7h5V6H22v18h-4.500v-7.500h-5V24H8z"/></svg><span>uptle</span>
+    </a>
+    <div class="pitch">
+      <span class="eyebrow">People platform</span>
+      <h1>Everything HR does.<br><span>One calm place.</span></h1>
+      <p>Approve requests, run payroll and look after your people without hunting through menus.</p>
+      <ul class="ticks">
+        <li><i><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 6.500l2.500 2.500 4.500-5.500"/></svg></i>Leave, payroll, hiring and learning in one portal</li>
+        <li><i><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 6.500l2.500 2.500 4.500-5.500"/></svg></i>Role-based views for admins, HR, managers and employees</li>
+        <li><i><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 6.500l2.500 2.500 4.500-5.500"/></svg></i>HAi, your Huptle AI assistant, always on hand</li>
+      </ul>
+    </div>
+    <small>© Huptle · Demo build</small>
+  </aside>
+  <main class="main">
+    <div class="top"><button class="theme" id="theme" type="button" aria-label="Switch theme"></button></div>
+    <div class="center"><section class="panel">
+      <div class="brand" aria-hidden="true"><svg viewBox="0 0 30 30"><rect width="30" height="30" rx="3" fill="#324975"/><path fill="#fff" d="M8 6h4.500v7h5V6H22v18h-4.500v-7.500h-5V24H8z"/></svg><span>uptle</span></div>
+      <h2>Join Huptle.</h2><!-- NUI-15: personal invite -->
+      <p class="sub" id="sub">Checking your invite…</p>
+      <form id="invite-form" novalidate hidden>
+        <div class="field"><label for="email">Email ID</label><div class="inp"><input id="email" type="email" readonly></div></div>
+        <div class="field"><label for="name">Your name</label><div class="inp"><input id="name" type="text" autocomplete="name" placeholder="First and last name" maxlength="120"></div></div>
+        <div class="field"><label for="password">Choose a password</label><div class="inp has-eye"><input id="password" type="password" autocomplete="new-password" placeholder="At least 8 characters"><button class="eye" id="eye" type="button" aria-label="Show or hide password" aria-pressed="false">Show</button></div></div>
+        <div class="err" id="err" role="alert"></div>
+        <button class="go" id="go" type="submit"><svg viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="4" fill="#fff"/><path fill="#324975" d="M8 6h4.500v7h5V6H22v18h-4.500v-7.500h-5V24H8z"/></svg><span>Create my account</span></button>
+      </form>
+      <div class="demo"><a href="login-email.html">Already have an account? Sign in</a></div>
+    </section></div>
+  </main>
+</div>
+<script src="js/invite.js"></script>
+</body>
+</html>

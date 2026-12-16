@@ -7,7 +7,7 @@ const api = () => window.HuptleAPI;
 const isAdmin = () => !!(S.live && S.live.user && S.live.user.isAdmin);
 
 const usersCard = () => card('HR users', isAdmin()
-  ? `<div class="toolbar">${btn('+ Add HR user','user-new','','pri')}<span class="muted">Accounts are invite-only. New users get a temporary password and change it after signing in.</span></div><div id="nui-users"><div class="empty">Loading…</div></div>`
+  ? `<div class="toolbar">${btn('+ Invite by email','invite-new','','pri')}${btn('Add with temporary password','user-new')}<span class="muted">Accounts are invite-only. An invite sends a one-time link (7 days); the person sets their own password.</span></div><div id="nui-users"><div class="empty">Loading…</div></div><h3 style="margin-top:18px">Invitations</h3><div id="nui-invites"><div class="empty">Loading…</div></div>` /* NUI-15 */
   : '<p class="muted">Only an admin can add or reset HR users.</p>');
 
 async function loadUsers() {
@@ -17,6 +17,49 @@ async function loadUsers() {
     box.innerHTML = HX.table(['Name','Email','Designation','Access','Added',''], users.map(u => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${esc(u.designation)}</td><td>${HX.pill(u.isAdmin ? 'Admin' : 'HR', u.isAdmin ? 'good' : '')}</td><td class="muted">${esc(String(u.createdAt).slice(0,10))}</td><td>${btn('Reset password','user-reset',u.id + '|' + u.email,'sm')}</td></tr>`));
   } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
+
+/* NUI-15: personal invites (one-time link, emailed when the server has a mailbox set up) */
+const fmtDay = d => new Date(d).toLocaleDateString('en-GB', {day:'numeric', month:'short'});
+async function loadInvites() {
+  const box = $('#nui-invites'); if (!box) return;
+  try {
+    const { invites, mailConfigured } = await api().get('/api/v1/invites');
+    S.mailOn = mailConfigured;
+    box.innerHTML = (mailConfigured ? '' : '<p class="muted">Email is not set up on this server yet, so share each invite link yourself.</p>')
+      + (invites.length ? HX.table(['Email','Name','Status','Sent','Expires',''], invites.map(i => `<tr><td>${esc(i.email)}</td><td>${esc(i.name)}</td><td>${HX.pill(i.status, i.status === 'Joined' ? 'good' : i.status === 'Pending' ? 'warn' : '')}</td><td class="muted">${fmtDay(i.sentAt)}</td><td class="muted">${i.status === 'Pending' ? fmtDay(i.expiresAt) : ''}</td>
+        <td style="white-space:nowrap">${i.status === 'Joined' ? '' : btn(i.status === 'Pending' ? 'Resend' : 'Send again','invite-resend',i.id,'sm')}${i.status === 'Pending' ? ' ' + btn('Cancel','invite-cancel',i.id,'sm danger') : ''}</td></tr>`)) : '<div class="empty">No invitations yet.</div>');
+  } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+const inviteDone = r => {
+  const head = r.emailed ? `<p>Invite email sent to <b>${esc(r.email)}</b>. You can also share the link yourself:</p>`
+    : `<p>${r.emailError ? esc(r.emailError) : 'Email is not set up on this server yet.'} Send this personal link to <b>${esc(r.email)}</b> yourself (WhatsApp or mail). It works once and expires in 7 days.</p>`;
+  open(`<h2>${r.emailed ? 'Invite sent' : 'Invite link ready'}</h2>${head}<div class="letter" id="nui-link" style="word-break:break-all;font-size:13px">${esc(r.link)}</div>
+    <div class="foot"><button class="btn" data-act="close">Done</button><button class="btn pri" data-act="link-copy">Copy link</button></div>`);
+  loadInvites();
+};
+A['link-copy'] = () => navigator.clipboard?.writeText($('#nui-link').textContent).then(() => toast('Link copied'), () => toast('Could not copy'));
+A['invite-new'] = () => {
+  open(`<h2>Invite by email</h2><form id="invform">
+    <label class="f">Email<input name="email" type="email" required maxlength="160" placeholder="name@company.com"></label>
+    <label class="f">Name (optional)<input name="name" maxlength="120"></label>
+    <p class="muted">They get HR access (not admin). The link works once and expires in 7 days.</p>
+    <div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Send invite</button></div></form>`);
+  $('#invform').onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('.btn.pri'); b.disabled = true;
+    const v = Object.fromEntries(new FormData(e.target));
+    try { inviteDone(await api().post('/api/v1/invites', v)); }
+    catch (err) { b.disabled = false; toast(err.message); }
+  };
+};
+A['invite-resend'] = async id => {
+  try { inviteDone(await api().post(`/api/v1/invites/${encodeURIComponent(id)}/resend`, {})); }
+  catch (e) { toast(e.message); }
+};
+A['invite-cancel'] = async id => {
+  if (!confirm('Cancel this invite? Its link stops working.')) return;
+  try { await api().post(`/api/v1/invites/${encodeURIComponent(id)}/cancel`, {}); toast('Invite cancelled'); loadInvites(); }
+  catch (e) { toast(e.message); }
+};
 
 /* show a temporary password once, with a copy button */
 const showTemp = (email, pw) => {
@@ -70,5 +113,5 @@ if (platform) {
   const matrix = platform.tabs[1][1];
   platform.tabs[1][1] = () => usersCard() + '<div style="height:16px"></div>' + matrix().replace('Permission matrix', 'Permission matrix · preview, not enforced yet');
 }
-hooks.push((animate, view, key) => { if (key === 'platform:1' && isAdmin()) loadUsers(); });
+hooks.push((animate, view, key) => { if (key === 'platform:1' && isAdmin()) { loadUsers(); loadInvites(); } }); /* NUI-15: invitations too */
 })();
