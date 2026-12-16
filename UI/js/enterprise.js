@@ -53,8 +53,8 @@ for (const [name, describe] of Object.entries(DESCRIBE)) {
 let picked = new Set(), type = 'All', query = '';
 const pendingItems = () => [
   ...S.leaves.filter(l => l.status === 'Pending' && l.emp !== S.me).map(l => ({key:'L'+l.id, /* NUI-4: not your own requests */ type:'Leave', name:person(l.emp).name, detail:`${l.type}, ${l.days} day(s) from ${l.from}`, act:'leave-set', yes:`${l.id}:Approved`, no:`${l.id}:Rejected`})),
-  ...S.claims.filter(c => c.status === 'Pending').map(c => ({key:'C'+c.id, type:'Expense', name:person(c.emp).name, detail:`${c.cat}, ${money(c.amt)} · ${c.note}`, act:'claim-set', yes:`${c.id}:Approved`, no:`${c.id}:Rejected`})),
-  ...S.trips.map((t,i) => ({t,i})).filter(x => x.t.status === 'Pending').map(({t,i}) => ({key:'T'+i, type:'Travel', name:t.who, detail:`${t.to}, ${t.when}`, act:'trip-ok', yes:String(i)})),
+  ...S.claims.filter(c => c.status === 'Pending' && c.emp !== S.me /* NUI-9: not your own */).map(c => ({key:'C'+c.id, type:'Expense', name:person(c.emp).name, detail:`${c.cat}, ${money(c.amt)} · ${c.note}`, act:'claim-set', yes:`${c.id}:Approved`, no:`${c.id}:Rejected`})),
+  ...S.trips.map((t,i) => ({t,i})).filter(x => x.t.status === 'Pending' && x.t.emp !== S.me /* NUI-9 */).map(({t,i}) => ({key:'T'+i, type:'Travel', name:t.who, detail:`${t.to}, ${t.when}`, act:'trip-ok', yes:String(i)})),
 ];
 const shown = () => pendingItems().filter(x => (type === 'All' || x.type === type) && (x.name + x.detail).toLowerCase().includes(query.toLowerCase()));
 function drawCentre() {
@@ -85,7 +85,9 @@ A.bulk = way => {
   chosen.forEach(x => A[x.act](x[way]));
   close();
   /* NUI-4: leave decisions are saved in the HR backend, so they cannot be undone here */
-  if (chosen.some(x => x.act === 'leave-set') && window.HuptleAPI && HuptleAPI.isLive('leave:1')) { toast(`${chosen.length} request(s) ${way === 'yes' ? 'approved' : 'rejected'}. Leave decisions are final.`); return; }
+  /* NUI-9: the same for expense claims and travel requests */
+  const final = window.HuptleAPI && chosen.some(x => (x.act === 'leave-set' && HuptleAPI.isLive('leave:1')) || ((x.act === 'claim-set' || x.act === 'trip-ok') && HuptleAPI.isLive('expenses:0')));
+  if (final) { toast(`${chosen.length} request(s) ${way === 'yes' ? 'approved' : 'rejected'}${skipped ? `, ${skipped} travel skipped` : ''}. These decisions are final.`); return; }
   document.querySelectorAll('.toast').forEach(t => t.remove());
   const t = document.createElement('div'); t.className = 'toast undo';
   t.innerHTML = `<span>${chosen.length} request(s) ${way === 'yes' ? 'approved' : 'rejected'}${skipped ? `, ${skipped} travel skipped` : ''}</span><button>Undo</button>`;

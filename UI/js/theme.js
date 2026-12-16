@@ -16,8 +16,8 @@ modules.forEach(m => m.headline = HEADLINES[m.id]);
 let view = 'team', open = 0;
 const waiting = () => [
   ...S.leaves.filter(l => l.status === 'Pending' && l.emp !== S.me).map(l => ({tag:'Leave', name:person(l.emp).name, card:`${l.days} day(s) from ${l.from}`, title:/leave$/i.test(l.type) ? l.type : `${l.type} leave`, /* NUI-4: not your own requests; Frappe types already end in "Leave" */ text:l.reason, yes:`leave-set|${l.id}:Approved`, no:`leave-set|${l.id}:Rejected`})),
-  ...S.claims.filter(c => c.status === 'Pending').map(c => ({tag:'Expense', name:person(c.emp).name, card:money(c.amt), title:`${c.cat} claim`, text:c.note, yes:`claim-set|${c.id}:Approved`, no:`claim-set|${c.id}:Rejected`})),
-  ...S.trips.map((t,i) => ({t,i})).filter(x => x.t.status === 'Pending').map(({t,i}) => ({tag:'Travel', name:t.who, card:t.when, title:`Trip to ${t.to}`, text:'Needs approval before booking.', yes:`trip-ok|${i}`})),
+  ...S.claims.filter(c => c.status === 'Pending' && c.emp !== S.me /* NUI-9: not your own */).map(c => ({tag:'Expense', name:person(c.emp).name, card:money(c.amt), title:`${c.cat} claim`, text:c.note, yes:`claim-set|${c.id}:Approved`, no:`claim-set|${c.id}:Rejected`})),
+  ...S.trips.map((t,i) => ({t,i})).filter(x => x.t.status === 'Pending' && x.t.emp !== S.me /* NUI-9 */).map(({t,i}) => ({tag:'Travel', name:t.who, card:t.when, title:`Trip to ${t.to}`, text:'Needs approval before booking.', yes:`trip-ok|${i}`})),
 ];
 const cell = (tag, name, card, title, text, foot) => `<article class="cell"><div class="float"><span class="who">${av(name)}<span><b>${esc(name)}</b><small>${esc(card)}</small></span></span><div class="foot">${foot}</div></div><span class="eyebrow">${tag}</span><h4>${esc(title)}</h4><p>${esc(text)}</p></article>`;
 const teamCells = () => waiting().map(w => cell(w.tag, w.name, w.card, w.title, w.text, btn('Approve','quick',w.yes,'sm pri') + (w.no ? btn('Reject','quick',w.no,'sm') : ''))).join('') || '<div class="empty">All caught up. No pending approvals.</div>';
