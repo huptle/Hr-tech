@@ -1,0 +1,24 @@
+// NUI-7: payslip PDF, made by the HR backend's print format and passed through (the API key stays on the server).
+import { NextRequest, NextResponse } from "next/server";
+import { apiError, apiUser } from "@/lib/api-user";
+import { FrappeError, getFile } from "@/lib/frappe";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  const user = await apiUser();
+  if (user instanceof NextResponse) return user;
+  const id = req.nextUrl.searchParams.get("id")?.trim();
+  if (!id) return apiError("Payslip id is required.");
+  const format = process.env.HRMS_PAYSLIP_FORMAT?.trim() || "Salary Slip Standard";
+  const q = new URLSearchParams({ doctype: "Salary Slip", name: id, format, no_letterhead: "0" });
+  try {
+    const file = await getFile(`/api/method/frappe.utils.print_format.download_pdf?${q.toString()}`);
+    if (!file.type.includes("pdf")) return apiError("The HR backend did not return a PDF.", 502);
+    return new NextResponse(file.body, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${id.replace(/[^\w.-]/g, "_")}.pdf"`, "Cache-Control": "no-store" } });
+  } catch (err) {
+    if (err instanceof FrappeError) return apiError(err.message, err.status);
+    console.error("[api/v1/payroll/payslip/pdf]", err);
+    return apiError("Something went wrong.", 500);
+  }
+}

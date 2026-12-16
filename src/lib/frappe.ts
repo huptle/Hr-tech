@@ -107,3 +107,24 @@ export async function callGet<T>(method: string, args: Record<string, string> = 
 export async function deleteDoc(doctype: string, name: string): Promise<void> {
   await call<unknown>(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`, { method: "DELETE" });
 }
+
+// NUI-7: POST to a whitelisted method (e.g. run_doc_method), and raw file download (payslip PDF).
+export async function callPost<T>(method: string, args: Record<string, unknown>, timeoutMs = 60000): Promise<T> {
+  const json = await call<{ message: T }>(`/api/method/${method}`, { method: "POST", body: JSON.stringify(args) }, timeoutMs);
+  return json.message;
+}
+
+export async function getFile(path: string): Promise<{ body: ArrayBuffer; type: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
+  try {
+    const res = await fetch(`${baseUrl()}${path}`, { headers: { Authorization: authHeader() }, cache: "no-store", signal: controller.signal });
+    if (!res.ok) throw new FrappeError(`HR backend could not make the file (HTTP ${res.status}).`, res.status === 404 ? 404 : 502);
+    return { body: await res.arrayBuffer(), type: res.headers.get("content-type") || "application/octet-stream" };
+  } catch (err) {
+    if (err instanceof FrappeError) throw err;
+    throw new FrappeError("HR backend is not reachable.", 502);
+  } finally {
+    clearTimeout(timer);
+  }
+}
