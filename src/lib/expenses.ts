@@ -6,7 +6,7 @@ import { employeeForEmail } from "@/lib/leave";
 import { dayInTz } from "@/lib/attendance";
 
 type ClaimRow = { name: string; employee: string; employee_name: string; posting_date: string; total_claimed_amount: number; approval_status: string; status: string; docstatus: number };
-type ClaimDoc = ClaimRow & { company: string; expenses: { name: string; expense_type: string; description: string | null; amount: number; expense_date: string }[] };
+type ClaimDoc = ClaimRow & { company: string; cost_center: string | null; expenses: { name: string; expense_type: string; description: string | null; amount: number; expense_date: string; cost_center: string | null }[] };
 type TripRow = { name: string; employee: string; employee_name: string; travel_type: string; purpose_of_travel: string; docstatus: number; creation: string };
 type TripDoc = TripRow & { itinerary?: { travel_from: string | null; travel_to: string | null; departure_date: string | null; arrival_date: string | null; mode_of_travel: string | null }[] };
 type AdvRow = { name: string; employee: string; employee_name: string; purpose: string; advance_amount: number; paid_amount: number; claimed_amount: number; return_amount: number; status: string; docstatus: number; posting_date: string };
@@ -81,8 +81,8 @@ export async function expensesData(email: string) {
 async function employee(id: string) {
   return getDoc<{ name: string; company: string; employee_name: string }>("Employee", id);
 }
-async function companyCurrency(company: string) {
-  return (await getDoc<{ default_currency: string }>("Company", company)).default_currency;
+async function companyDefaults(company: string) {
+  return getDoc<{ default_currency: string; cost_center: string | null }>("Company", company);
 }
 async function notOwn(employeeId: string, email: string) {
   const me = await employeeForEmail(email);
@@ -94,9 +94,11 @@ async function comment(doctype: string, name: string, content: string) {
 
 export async function createClaim(input: { employee: string; expense_type: string; amount: number; date: string; description: string }) {
   const emp = await employee(input.employee);
+  const co = await companyDefaults(emp.company);
+  // NUI-9b: each line needs a cost center to be approved; use the company's default
   const doc = await insertDoc<{ name: string }>("Expense Claim", {
-    employee: emp.name, company: emp.company, posting_date: dayInTz(), currency: await companyCurrency(emp.company), exchange_rate: 1,
-    expenses: [{ expense_date: input.date, expense_type: input.expense_type, amount: input.amount, description: input.description }],
+    employee: emp.name, company: emp.company, posting_date: dayInTz(), currency: co.default_currency, exchange_rate: 1, cost_center: co.cost_center || undefined,
+    expenses: [{ expense_date: input.date, expense_type: input.expense_type, amount: input.amount, description: input.description, cost_center: co.cost_center || undefined }],
   });
   return doc.name;
 }
@@ -108,7 +110,8 @@ export async function decideClaim(id: string, approve: boolean, by: { name: stri
   await notOwn(c.employee, by.email);
   await updateDoc("Expense Claim", id, {
     approval_status: approve ? "Approved" : "Rejected",
-    expenses: c.expenses.map((e) => ({ ...e, sanctioned_amount: approve ? e.amount : 0 })),
+    // NUI-9b: fill a missing line cost center from the claim (claims made in the HR backend may lack it)
+    expenses: c.expenses.map((e) => ({ ...e, cost_center: e.cost_center || c.cost_center, sanctioned_amount: approve ? e.amount : 0 })),
   });
   await updateDoc("Expense Claim", id, { docstatus: 1 });
   await comment("Expense Claim", id, `${approve ? "Approved" : "Rejected"} by ${by.name} (${by.email}) in Huptle.`);
@@ -141,10 +144,16 @@ export async function createTrip(input: { employee: string; travel_type: string;
   });
   if (input.advance > 0) {
     const co = await getDoc<{ default_currency: string; default_employee_advance_account: string | null }>("Company", emp.company);
-    await insertDoc("Employee Advance", {
-      employee: emp.name, company: emp.company, posting_date: dayInTz(), currency: co.default_currency, exchange_rate: 1,
-      purpose: `Travel to ${input.to} (${trip.name})`, advance_amount: input.advance, advance_account: co.default_employee_advance_account || undefined,
-    });
+    try {
+      await insertDoc("Employee Advance", {
+        employee: emp.name, company: emp.company, posting_date: dayInTz(), currency: co.default_currency, exchange_rate: 1,
+        purpose: `Travel to ${input.to} (${trip.name})`, advance_amount: input.advance, advance_account: co.default_employee_advance_account || undefined,
+      });
+    } catch (err) {
+      // NUI-9b: do not leave a travel request without the advance that was asked for
+      await deleteDoc("Travel Request", trip.name).catch(() => undefined);
+      throw err;
+    }
   }
   return trip.name;
 }
@@ -156,7 +165,13 @@ export async function decideTrip(id: string, approve: boolean, by: { name: strin
   await notOwn(t.employee, by.email);
   const adv = (await getList<{ name: string }>("Employee Advance", { fields: ["name"], filters: [["purpose", "like", `%(${id})%`], ["docstatus", "=", 0]], limit: 5 }))[0];
   if (approve) {
-    await updateDoc("Travel Request", id, { docstatus: 1 });
+    try {
+      await updateDoc("Travel Request", id, { docstatus: 1 });
+    } catch (err) {
+      // NUI-9b: HRMS gives no role the right to submit travel requests out of the box
+      if (err instanceof FrappeError && err.status === 403) throw new FrappeError("The HR backend does not let HR approve travel requests yet. In Role Permissions, give HR Manager Submit on Travel Request.", 403);
+      throw err;
+    }
     if (adv) await updateDoc("Employee Advance", adv.name, { docstatus: 1 });
     await comment("Travel Request", id, `Approved by ${by.name} (${by.email}) in Huptle.`);
   } else {
