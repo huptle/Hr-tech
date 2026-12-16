@@ -7,7 +7,7 @@ window.HX = (() => {
   S = Object.assign(structuredClone(window.SEED), S || {});
   if (S.chat?.[0] && !S.chat[0].me) S.chat[0] = structuredClone(window.SEED.chat[0]);
   /* NUI-1: live data from the server (signed-in user, employees) is never saved in the browser */
-  const LIVE_KEYS = ['live','self','me','staff','liveError','leaves','leaveBal','holidays','leaveTypes','leaveMe','leaveError','att','attError','clockedAt','pay','payError','reqs','candidates','talentError','exp','expError','claims','trips']; /* NUI-4: leave keys; NUI-6: attendance keys; NUI-7: payroll keys; NUI-8: talent keys; NUI-9: expenses keys */
+  const LIVE_KEYS = ['live','self','me','staff','liveError','leaves','leaveBal','holidays','leaveTypes','leaveMe','leaveError','att','attError','clockedAt','pay','payError','reqs','candidates','talentError','exp','expError','claims','trips','journeys','jrnError']; /* NUI-4: leave keys; NUI-6: attendance keys; NUI-7: payroll keys; NUI-8: talent keys; NUI-9: expenses keys; NUI-10: journeys */
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(S).filter(([k]) => !LIVE_KEYS.includes(k))))); } catch (e) {} };
 
   const $ = (q, el = document) => el.querySelector(q);

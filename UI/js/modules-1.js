@@ -101,6 +101,10 @@ I['letter-type'] = v => { letter.type = v; $('#letter').textContent = letterText
 I['letter-emp'] = v => { letter.emp = v; $('#letter').textContent = letterText(); };
 A['letter-for'] = id => { letter.emp = id; close(); HX.go('core', 2); };
 A['letter-copy'] = () => navigator.clipboard?.writeText(letterText()).then(() => toast('Letter copied'), () => toast('Could not copy'));
+/* NUI-10: print the letter on its own page (choose "Save as PDF" in the print dialog for a PDF) */
+A['letter-print'] = () => { const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print the letter');
+  w.document.write(`<!doctype html><html><head><title>${esc(letter.type)}</title><style>body{font:15px/1.7 Georgia,serif;margin:25mm 22mm;color:#111}pre{white-space:pre-wrap;font:inherit}@page{margin:0}</style></head><body><pre>${esc(letterText())}</pre></body></html>`);
+  w.document.close(); w.focus(); w.print(); };
 A['policy-ack'] = i => { S.policies[i][3] = true; done('Acknowledgement recorded'); };
 
 register({id:'core', group:'People', icon:'users', title:'Core HR', desc:'Employee records, organisation, policies and letters',
@@ -109,7 +113,7 @@ register({id:'core', group:'People', icon:'users', title:'Core HR', desc:'Employ
   ['Directory', () => liveErr() || card('Employees', `<div class="toolbar"><input data-in="emp-q" value="${esc(ui.q)}" placeholder="Search name, role, city" aria-label="Search employees"><select data-in="emp-dept" aria-label="Department">${['All',...new Set(staff().map(p => p.dept))].map(d => `<option ${d===ui.dept?'selected':''}>${esc(d)}</option>`).join('')}</select></div><div id="emp-rows">${rows()}</div>`, staff().length + ' people')],
   ['Org chart', () => liveErr() || card('Reporting structure', `<div class="toolbar">${btn('Expand all','tree-all','open','sm')}${btn('Collapse teams','tree-all','shut','sm')}<span class="muted">Select a person to open their record</span></div>
     <div class="org"><ul>${staff().filter(p => !p.mgr).map(p => tree(p.id)).join('')}</ul></div>`, `${staff().length} people`)],
-  ['Letters', () => liveErr() || `<div class="grid g2">${card('Generate a letter', `<label class="f">Letter type<select data-in="letter-type">${['Experience letter','Salary certificate','Address proof letter'].map(t => `<option ${t===letter.type?'selected':''}>${t}</option>`).join('')}</select></label><label class="f">Employee<select data-in="letter-emp">${staff().map(p => `<option value="${esc(p.id)}" ${p.id===letter.emp?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>${btn('Copy text','letter-copy','','pri')}`)}<div class="letter" id="letter">${esc(letterText())}</div></div>`],
+  ['Letters', () => liveErr() || `<div class="grid g2">${card('Generate a letter', `<label class="f">Letter type<select data-in="letter-type">${['Experience letter','Salary certificate','Address proof letter'].map(t => `<option ${t===letter.type?'selected':''}>${t}</option>`).join('')}</select></label><label class="f">Employee<select data-in="letter-emp">${staff().map(p => `<option value="${esc(p.id)}" ${p.id===letter.emp?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>${btn('Copy text','letter-copy')}${btn('Print / save as PDF','letter-print','','pri')}`)}<div class="letter" id="letter">${esc(letterText())}</div></div>`],
   ['Policies and SOPs', () => card('Documents', table(['Document','Type','Version','Your status'], S.policies.map((p,i) => `<tr><td><b>${p[0]}</b></td><td>${pill(p[1])}</td><td>${p[2]}</td><td>${p[3] ? pill('Acknowledged','good') : btn('Acknowledge','policy-ack',i,'sm')}</td></tr>`)))],
 ]});
 

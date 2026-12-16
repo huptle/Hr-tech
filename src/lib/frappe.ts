@@ -67,12 +67,13 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 15000):
 }
 
 /** GET /api/resource/<doctype> list. limit 0 = all rows. */
-export async function getList<T>(doctype: string, opts: { fields: string[]; filters?: unknown[]; orderBy?: string; limit?: number }): Promise<T[]> {
+export async function getList<T>(doctype: string, opts: { fields: string[]; filters?: unknown[]; orFilters?: unknown[]; orderBy?: string; limit?: number }): Promise<T[]> {
   const p = new URLSearchParams({
     fields: JSON.stringify(opts.fields),
     limit_page_length: String(opts.limit ?? 0),
   });
   if (opts.filters) p.set("filters", JSON.stringify(opts.filters));
+  if (opts.orFilters) p.set("or_filters", JSON.stringify(opts.orFilters)); // NUI-10: match any of these
   if (opts.orderBy) p.set("order_by", opts.orderBy);
   const json = await call<{ data?: T[] }>(`/api/resource/${encodeURIComponent(doctype)}?${p.toString()}`);
   return json.data ?? [];
