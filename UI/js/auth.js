@@ -44,6 +44,7 @@ if (window.HX) {
       <div class="sep"></div>
       ${item('user', 'My profile', 'profile', S.me)}
       ${S.viewRole === 'Admin' ? item('shield', 'Security and audit log', 'go', 'platform:3') : ''}
+      ${item('shield', 'Change password', 'pw-change')}<!-- NUI-3 -->
       <div class="sep"></div>
       ${item('out', 'Sign out', 'signout')}`;
     document.body.appendChild(el);

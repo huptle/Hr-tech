@@ -40,8 +40,13 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
   const existing = await prisma.hrUser.findUnique({ where: { email } });
   if (existing) return { error: "An account with this email already exists." };
 
-  const passwordHash = await hashPassword(password);
   const totalUsers = await prisma.hrUser.count();
+  // NUI-3: HR accounts are invite-only. Open sign-up is kept only for the very first account
+  // (the admin of a fresh install) and for placement partners, who need admin approval anyway.
+  if (!isBroker && totalUsers > 0) {
+    return { error: "HR sign-up is closed. Ask your Huptle admin to add you (Platform → Roles and access)." };
+  }
+  const passwordHash = await hashPassword(password);
 
   // Generate unique broker ID if broker
   let brokerCode = "";
@@ -59,7 +64,7 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
       designation,
       company,
       phone,
-      isAdmin: totalUsers === 0,
+      isAdmin: totalUsers === 0 && !isBroker, // NUI-3: a placement partner never becomes admin
       ...(isBroker
         ? {
             brokerProfile: {

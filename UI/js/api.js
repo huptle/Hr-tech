@@ -24,6 +24,8 @@ window.HuptleAPI = (() => {
   /* Screens connected to a real backend. Everything else shows the "Sample data" label. */
   /* NUI-2: Core HR Directory, Org chart and Letters (tabs 0-2) use Frappe HR */
   const LIVE = new Set(['core:0', 'core:1', 'core:2']);
+  /* NUI-3: Platform > Roles and access (HR users card is live; the permission matrix is marked as preview) */
+  LIVE.add('platform:1');
 
   /* NUI-2: live employees from Frappe HR; never stored in the browser (see LIVE_KEYS in core.js) */
   async function loadStaff() {

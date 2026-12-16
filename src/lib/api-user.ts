@@ -17,3 +17,18 @@ export async function apiUser(): Promise<CurrentUser | NextResponse> {
 export function apiError(message: string, status = 400): NextResponse {
   return NextResponse.json({ error: message }, { status });
 }
+
+/** NUI-3: same as apiUser(), but only for admins (user management). */
+export async function apiAdmin(): Promise<CurrentUser | NextResponse> {
+  const user = await apiUser();
+  if (user instanceof NextResponse) return user;
+  if (!user.isAdmin) return NextResponse.json({ error: "Only an admin can do this." }, { status: 403 });
+  return user;
+}
+
+/** NUI-3: random temporary password (shown once to the admin, user changes it after first sign-in). */
+export function tempPassword(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(14));
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
