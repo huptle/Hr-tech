@@ -1,0 +1,24 @@
+// NUI-8: new requisition = new job (same defaults as the HR portal: live, default screening questions).
+import { NextRequest, NextResponse } from "next/server";
+import { apiError, apiUser } from "@/lib/api-user";
+import { createRequisition } from "@/lib/talent";
+import { refreshPortal, talentFail, text } from "../_shared";
+
+export const dynamic = "force-dynamic";
+const MODES = ["Remote", "Hybrid", "On-site"];
+
+export async function POST(req: NextRequest) {
+  const user = await apiUser();
+  if (user instanceof NextResponse) return user;
+  const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const input = { title: text(b.title), dept: text(b.dept), location: text(b.location), mode: text(b.mode), description: text(b.description, 8000) };
+  if (!input.title) return apiError("Enter the role.");
+  if (!MODES.includes(input.mode)) input.mode = "Remote";
+  try {
+    const id = await createRequisition(input, user.id);
+    refreshPortal(id);
+    return NextResponse.json({ id }, { status: 201 });
+  } catch (err) {
+    return talentFail(err, "/jobs");
+  }
+}
