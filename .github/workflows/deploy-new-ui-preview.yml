@@ -186,4 +186,9 @@ jobs:
               docker logs --tail 40 huptle-newui-app-1 2>&1 || true
               exit 1
             fi
+            # NUI-5 (one-time, remove after use): reset the preview admin password to a temporary one.
+            # Only the bcrypt hash is here; the marker file stops it from running again on later deploys.
+            if [ ! -f .nui5-reset-done ]; then
+              docker exec -e H='$2b$10$lo2ezl8T5lGVMmTXq51TweOFKtB0bK32LeWP1ujvAp9EW4X4L0i0i' huptle-newui-app-1 node -e "const {PrismaClient}=require('@prisma/client');const p=new PrismaClient();(async()=>{const a=await p.hrUser.findMany({where:{isAdmin:true},select:{email:true}});const r=await p.hrUser.updateMany({where:{isAdmin:true},data:{passwordHash:process.env.H}});console.log('Admin password reset for',r.count,'account(s):',a.map(x=>x.email[0]+'***'+x.email.slice(x.email.indexOf('@'))).join(', '));await p.\$disconnect()})()" && touch .nui5-reset-done || echo "WARN: admin password reset failed"
+            fi
             echo "Preview is up: http://<server>:${APP_PORT}/hrms-app"
