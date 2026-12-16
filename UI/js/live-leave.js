@@ -1,0 +1,105 @@
+/* NUI-4: Leave and absence on live Frappe HR data.
+   Replaces the sample leave data (S.leaves, S.leaveBal, S.holidays) with data from /api/v1/leave and
+   connects Apply, Approve and Reject. Loaded before enterprise.js so approvals keep their permission
+   check and audit-log entry. */
+(() => {
+const {S,$,esc,person,who,pill,bar,card,table,btn,open,close,toast,refresh,actions:A,modules} = HX;
+const api = () => window.HuptleAPI;
+const M = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const name = l => l.empName || person(l.emp).name;
+const fmt = d => { const x = new Date(d + 'T00:00Z'); return `${x.getUTCDate()} ${M[x.getUTCMonth()].slice(0,3)} ${x.getUTCFullYear()}`; };
+const meIsEmployee = () => (S.staff || []).some(p => p.id === S.leaveMe);
+
+/* ---------- load ---------- */
+async function loadLeave() {
+  try {
+    const r = await api().get('/api/v1/leave');
+    S.leaves = r.leaves; S.leaveBal = r.balance; S.holidays = r.holidays; S.leaveTypes = r.types; S.leaveMe = r.meId; S.leaveError = null;
+    if (r.meId) S.me = r.meId;
+  } catch (e) {
+    S.leaves = []; S.leaveBal = {}; S.holidays = {}; S.leaveTypes = []; S.leaveError = e.message;
+  }
+  /* Holiday calendars feature screen: show the live holiday list, read-only */
+  const f = HX.fx && HX.fx.leave && HX.fx.leave.find(x => x.slug === 'holiday-calendars');
+  if (f) { f.rows = Object.keys(S.holidays).sort().map(d => [S.holidays[d], fmt(d), 'All', 'Public']); f.add = null; if (S.fx) delete S.fx['leave/holiday-calendars']; }
+}
+api().register(loadLeave);
+['leave:0', 'leave:1', 'leave:2', 'leave:holiday-calendars'].forEach(k => api().LIVE.add(k));
+api().PARTIAL['home:0'] = 'Leave requests and your leave balance are live. Expenses, travel, payslip and goals are sample data.';
+
+/* ---------- working days preview (Frappe calculates the final number) ---------- */
+const dayCount = (a, b) => { let n = 0; if (!a || !b) return 0; for (let d = new Date(a + 'T00:00Z'), end = new Date(b + 'T00:00Z'); d <= end; d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay() % 6 && !S.holidays[d.toISOString().slice(0,10)]) n++; return n; };
+
+/* ---------- apply ---------- */
+A['leave-new'] = () => {
+  if (S.leaveError) return toast('Leave is not available: ' + S.leaveError);
+  const staff = S.staff || [];
+  if (!staff.length) return toast('No employees found in the HR backend');
+  if (!S.leaveTypes.length) return toast('No leave types are set up in the HR backend yet');
+  const today = new Date().toISOString().slice(0,10);
+  const opt = (v, label, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(label)}</option>`;
+  open(`<h2>Apply for leave</h2><form id="leaveform">
+    <label class="f">Employee<select name="employee">${staff.map(p => opt(p.id, `${p.name} (${p.id})`, p.id === S.me)).join('')}</select></label>
+    <label class="f">Leave type<select name="leave_type">${S.leaveTypes.map(t => opt(t, t + (S.leaveBal[t] ? ` · ${S.leaveBal[t].total - S.leaveBal[t].used} left` : ''))).join('')}</select></label>
+    <label class="f">From<input name="from_date" type="date" required value="${today}"></label>
+    <label class="f">To<input name="to_date" type="date" required value="${today}"></label>
+    <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="half_day" style="width:auto"> Half day</label>
+    <label class="f">Reason<textarea name="reason" rows="3" maxlength="1000"></textarea></label>
+    <p class="muted" id="leave-days"></p>
+    <div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Submit request</button></div></form>`);
+  const f = $('#leaveform');
+  const calc = () => { const d = new FormData(f), n = dayCount(d.get('from_date'), d.get('to_date')); $('#leave-days').textContent = `About ${d.get('half_day') ? 0.5 : n} working day(s). Weekends and holidays are excluded.`; };
+  f.addEventListener('input', calc); calc();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const b = f.querySelector('.btn.pri'); b.disabled = true;
+    const v = Object.fromEntries(new FormData(f)); v.half_day = !!v.half_day;
+    try { const r = await api().post('/api/v1/leave', v); await loadLeave(); close(); refresh(); toast(`Request ${r.leave.id} for ${r.leave.days} day(s) submitted`); }
+    catch (err) { b.disabled = false; toast(err.message); }
+  };
+};
+
+/* ---------- approve / reject (enterprise.js wraps this with the permission check and audit log) ---------- */
+A['leave-set'] = async a => {
+  const i = a.lastIndexOf(':'), id = a.slice(0, i), status = a.slice(i + 1);
+  try { await api().post(`/api/v1/leave/${encodeURIComponent(id)}/decision`, { status }); toast(`${id}: ${status.toLowerCase()}`); }
+  catch (e) { toast(e.message); }
+  await loadLeave(); refresh();
+};
+
+/* ---------- screens ---------- */
+let monthOffset = 0;
+A['leave-month'] = d => { monthOffset += +d; refresh(); };
+const calendar = () => {
+  const base = new Date(); base.setUTCDate(1); base.setUTCMonth(base.getUTCMonth() + monthOffset);
+  const y = base.getUTCFullYear(), m = base.getUTCMonth(), last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  let cells = DAYS.map(d => `<b>${d}</b>`).join('') + '<span></span>'.repeat((new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7);
+  for (let d = 1; d <= last; d++) {
+    const iso = `${y}-${String(m + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`, wd = new Date(iso + 'T00:00Z').getUTCDay(), hol = S.holidays[iso];
+    const off = wd % 6 && !hol ? S.leaves.filter(l => l.status !== 'Rejected' && l.status !== 'Cancelled' && l.from <= iso && l.to >= iso) : [];
+    cells += `<div class="day ${wd % 6 ? '' : 'we'} ${hol ? 'hol' : ''}"><strong>${d}</strong>${hol ? `<span>${esc(hol)}</span>` : ''}${off.map(l => `<span data-tip="${esc(name(l))}: ${esc(l.type)}, ${esc(l.status)}">${esc(name(l).split(' ')[0])}${l.status === 'Pending' ? ' ?' : ''}</span>`).join('')}</div>`;
+  }
+  return { title: `${M[m]} ${y}`, html: `<div class="toolbar">${btn('← Previous','leave-month','-1','sm')}${btn('Next →','leave-month','1','sm')}</div><div class="tablewrap"><div class="cal" style="min-width:520px">${cells}</div></div>` };
+};
+const errorCard = () => S.leaveError ? card('Leave', `<p class="muted">Could not load leave: ${esc(S.leaveError)}</p>`) : '';
+const myLeave = () => {
+  if (errorCard()) return errorCard();
+  const bal = Object.entries(S.leaveBal);
+  const stats = !meIsEmployee()
+    ? card('Your balances', '<p class="muted">Your sign-in email is not on an employee record in the HR backend, so there are no personal balances. Ask HR to set it as the employee\'s user or work email.</p>')
+    : bal.length ? `<div class="grid g4">${bal.map(([k,b]) => `<div class="card stat"><div class="k">${esc(k)}</div><div class="v">${b.total - b.used}</div><div class="d">of ${b.total} days left${b.pending ? ` · ${b.pending} pending` : ''}</div>${bar(b.total ? (b.total - b.used) / b.total * 100 : 0)}</div>`).join('')}</div>`
+    : card('Your balances', '<p class="muted">No leave is allocated to you yet.</p>');
+  const mine = S.leaves.filter(l => l.emp === S.me);
+  return stats + card('My requests', table(['Request','Type','Dates','Days','Status'], mine.map(l => `<tr><td class="muted">${esc(l.id)}</td><td>${esc(l.type)}</td><td>${fmt(l.from)} to ${fmt(l.to)}</td><td>${l.days}</td><td>${pill(l.status)}</td></tr>`)), `${mine.length} request(s)`);
+};
+const approvals = () => {
+  if (errorCard()) return errorCard();
+  const list = S.leaves.filter(l => l.emp !== S.me).sort((a, b) => (a.status === 'Pending' ? 0 : 1) - (b.status === 'Pending' ? 0 : 1) || b.from.localeCompare(a.from));
+  return card('Team requests', table(['Employee','Type','Dates','Days','Reason','Decision'], list.map(l => `<tr><td>${who(name(l), person(l.emp).dept)}</td><td>${esc(l.type)}</td><td>${fmt(l.from)} to ${fmt(l.to)}</td><td>${l.days}</td><td>${esc(l.reason)}</td><td style="white-space:nowrap">${l.status === 'Pending' ? btn('Approve','leave-set',l.id + ':Approved','sm pri') + ' ' + btn('Reject','leave-set',l.id + ':Rejected','sm danger') : pill(l.status)}</td></tr>`)), 'Pending first, then the last 4 months');
+};
+const teamCal = () => { if (errorCard()) return errorCard(); const c = calendar(); return card(c.title, c.html, '? marks a pending request'); };
+
+const leave = modules.find(m => m.id === 'leave');
+if (leave) { leave.tabs[0][1] = myLeave; leave.tabs[1][1] = approvals; leave.tabs[2][1] = teamCal; }
+})();

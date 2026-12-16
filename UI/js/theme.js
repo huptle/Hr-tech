@@ -15,15 +15,16 @@ modules.forEach(m => m.headline = HEADLINES[m.id]);
 /* ---------- home ---------- */
 let view = 'team', open = 0;
 const waiting = () => [
-  ...S.leaves.filter(l => l.status === 'Pending').map(l => ({tag:'Leave', name:person(l.emp).name, card:`${l.days} day(s) from ${l.from}`, title:`${l.type} leave`, text:l.reason, yes:`leave-set|${l.id}:Approved`, no:`leave-set|${l.id}:Rejected`})),
+  ...S.leaves.filter(l => l.status === 'Pending' && l.emp !== S.me).map(l => ({tag:'Leave', name:person(l.emp).name, card:`${l.days} day(s) from ${l.from}`, title:/leave$/i.test(l.type) ? l.type : `${l.type} leave`, /* NUI-4: not your own requests; Frappe types already end in "Leave" */ text:l.reason, yes:`leave-set|${l.id}:Approved`, no:`leave-set|${l.id}:Rejected`})),
   ...S.claims.filter(c => c.status === 'Pending').map(c => ({tag:'Expense', name:person(c.emp).name, card:money(c.amt), title:`${c.cat} claim`, text:c.note, yes:`claim-set|${c.id}:Approved`, no:`claim-set|${c.id}:Rejected`})),
   ...S.trips.map((t,i) => ({t,i})).filter(x => x.t.status === 'Pending').map(({t,i}) => ({tag:'Travel', name:t.who, card:t.when, title:`Trip to ${t.to}`, text:'Needs approval before booking.', yes:`trip-ok|${i}`})),
 ];
 const cell = (tag, name, card, title, text, foot) => `<article class="cell"><div class="float"><span class="who">${av(name)}<span><b>${esc(name)}</b><small>${esc(card)}</small></span></span><div class="foot">${foot}</div></div><span class="eyebrow">${tag}</span><h4>${esc(title)}</h4><p>${esc(text)}</p></article>`;
 const teamCells = () => waiting().map(w => cell(w.tag, w.name, w.card, w.title, w.text, btn('Approve','quick',w.yes,'sm pri') + (w.no ? btn('Reject','quick',w.no,'sm') : ''))).join('') || '<div class="empty">All caught up. No pending approvals.</div>';
 const myCells = () => {
-  const me = person(S.me).name, left = S.leaveBal.Annual.total - S.leaveBal.Annual.used, goal = S.goals[0];
-  return cell('Leave', me, `${left} annual days left`, 'Plan some time off', 'Weekends and holidays are not counted.', btn('Apply','leave-new','','sm pri'))
+  /* NUI-4: live balances use the leave types from the HR backend, so "Annual" may not exist */
+  const lb = Object.entries(S.leaveBal)[0], me = person(S.me).name, left = lb ? `${lb[1].total - lb[1].used} ${lb[0]} days left` : 'No leave balance yet', goal = S.goals[0];
+  return cell('Leave', me, left, 'Plan some time off', 'Weekends and holidays are not counted.', btn('Apply','leave-new','','sm pri'))
     + cell('Pay', me, 'November 2026', 'Your payslip is ready', 'See earnings and deductions.', btn('View payslip','payslip',S.me,'sm pri'))
     + cell('Goals', me, `${goal.p}% complete`, goal.t, 'Update progress as it moves.', btn('Update','go','performance:0','sm pri'));
 };

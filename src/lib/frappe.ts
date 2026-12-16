@@ -83,3 +83,22 @@ export async function insertDoc<T>(doctype: string, doc: Record<string, unknown>
   const json = await call<{ data: T }>(`/api/resource/${encodeURIComponent(doctype)}`, { method: "POST", body: JSON.stringify(doc) });
   return json.data;
 }
+
+// NUI-4: more calls used by Leave.
+/** GET /api/resource/<doctype>/<name> */
+export async function getDoc<T>(doctype: string, name: string): Promise<T> {
+  const json = await call<{ data: T }>(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`);
+  return json.data;
+}
+
+/** PUT /api/resource/<doctype>/<name>. Setting docstatus 1 submits the document. */
+export async function updateDoc<T>(doctype: string, name: string, changes: Record<string, unknown>): Promise<T> {
+  const json = await call<{ data: T }>(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`, { method: "PUT", body: JSON.stringify(changes) });
+  return json.data;
+}
+
+/** GET /api/method/<dotted.path>?args (whitelisted read-only methods). */
+export async function callGet<T>(method: string, args: Record<string, string> = {}): Promise<T> {
+  const json = await call<{ message: T }>(`/api/method/${method}?${new URLSearchParams(args).toString()}`);
+  return json.message;
+}

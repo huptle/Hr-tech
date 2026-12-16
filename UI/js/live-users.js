@@ -1,4 +1,3 @@
-/* eslint-disable -- static UI scripts, not part of the Next.js app */
 /* NUI-3: invite-only HR accounts.
    - Platform > Roles and access: admins list HR users, add a user (temporary password shown once), reset a password
    - Account menu: "Change password" for everyone */

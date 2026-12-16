@@ -27,6 +27,10 @@ window.HuptleAPI = (() => {
   /* NUI-3: Platform > Roles and access (HR users card is live; the permission matrix is marked as preview) */
   LIVE.add('platform:1');
 
+  /* NUI-4: live modules register a loader that runs at start (after employees are loaded) */
+  const loaders = [];
+  const register = fn => loaders.push(fn);
+
   /* NUI-2: live employees from Frappe HR; never stored in the browser (see LIVE_KEYS in core.js) */
   async function loadStaff() {
     const S = HX.S;
@@ -39,6 +43,8 @@ window.HuptleAPI = (() => {
     }
   }
   const isLive = key => LIVE.has(key);
+  /* NUI-4: screens that are partly live get their own note instead of "Sample data" */
+  const PARTIAL = {};
 
   function markSample() {
     const style = document.createElement('style');
@@ -46,7 +52,8 @@ window.HuptleAPI = (() => {
     document.head.appendChild(style);
     HX.hooks.push((animate, view, key) => {
       if (isLive(key) || view.querySelector('.nui-sample')) return;
-      view.insertAdjacentHTML('afterbegin', '<div class="nui-sample" role="note"><b>Sample data</b> This screen is not connected to the backend yet.</div>');
+      const note = PARTIAL[key] ? `<b>Partly live</b> ${HX.esc(PARTIAL[key])}` : '<b>Sample data</b> This screen is not connected to the backend yet.';
+      view.insertAdjacentHTML('afterbegin', `<div class="nui-sample" role="note">${note}</div>`);
     });
   }
 
@@ -66,9 +73,10 @@ window.HuptleAPI = (() => {
     S.me = 'me';
     S.viewRole = u.isAdmin ? 'Admin' : 'HR';
     await loadStaff(); /* NUI-2 */
+    await Promise.all(loaders.map(fn => fn())); /* NUI-4 */
     markSample();
     return true;
   }
 
-  return { get, post, boot, LIVE, isLive, loadStaff };
+  return { get, post, boot, LIVE, PARTIAL, isLive, loadStaff, register };
 })();
