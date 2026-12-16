@@ -26,7 +26,7 @@ async function loadLeave() {
 }
 api().register(loadLeave);
 ['leave:0', 'leave:1', 'leave:2', 'leave:holiday-calendars'].forEach(k => api().LIVE.add(k));
-api().PARTIAL['home:0'] = 'Leave requests and your leave balance are live. Expenses, travel, payslip and goals are sample data.';
+api().PARTIAL['home:0'] = 'Approvals, leave, pay, goals and tickets are live. Announcements are sample data.'; /* NUI-11/12: updated as modules went live */
 
 /* ---------- working days preview (Frappe calculates the final number) ---------- */
 const dayCount = (a, b) => { let n = 0; if (!a || !b) return 0; for (let d = new Date(a + 'T00:00Z'), end = new Date(b + 'T00:00Z'); d <= end; d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay() % 6 && !S.holidays[d.toISOString().slice(0,10)]) n++; return n; };

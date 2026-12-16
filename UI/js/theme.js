@@ -26,12 +26,13 @@ const myCells = () => {
   const lb = Object.entries(S.leaveBal)[0], me = person(S.me).name, left = lb ? `${lb[1].total - lb[1].used} ${lb[0]} days left` : 'No leave balance yet', goal = S.goals[0];
   return cell('Leave', me, left, 'Plan some time off', 'Weekends and holidays are not counted.', btn('Apply','leave-new','','sm pri'))
     + cell('Pay', me, 'November 2026', 'Your payslip is ready', 'See earnings and deductions.', btn('View payslip','payslip',S.me,'sm pri'))
-    + cell('Goals', me, `${goal.p}% complete`, goal.t, 'Update progress as it moves.', btn('Update','go','performance:0','sm pri'));
+    + (goal ? cell('Goals', me, `${goal.p}% complete`, goal.t, 'Update progress as it moves.', btn('Update','go','performance:0','sm pri'))
+      : cell('Goals', me, 'No goals yet', 'Set your first goal', 'Goals you add show up here.', btn('Add goal','goal-new','','sm pri'))); /* NUI-11: no goals yet */
 };
 const EXPLORE = [
   ['People','users','Records, hiring, onboarding and exits in one place.', () => [S.candidates.length,'candidates in the pipeline', S.stages.map(s => [s, S.candidates.filter(c => c.stage === s).length]),'talent']],
   ['Time and pay','wallet','Attendance and leave flow straight into the salary run.', () => [S.payStep >= 5 ? '100%' : S.payStep * 20 + '%','of December payroll complete', ['Lock attendance','Review','Calculate','Approve','Pay'].map((s,i) => [s, i < S.payStep ? 1 : 0]),'payroll']],
-  ['Growth','chart','Goals, learning and succession, so people see a path.', () => [Math.round(S.goals.reduce((a,g) => a+g.p,0) / S.goals.length) + '%','average goal progress', S.goals.map(g => [g.t, g.p]),'performance']],
+  ['Growth','chart','Goals, learning and succession, so people see a path.', () => [(S.goals.length ? Math.round(S.goals.reduce((a,g) => a+g.p,0) / S.goals.length) : 0) + '%' /* NUI-11 */,'average goal progress', S.goals.map(g => [g.t, g.p]),'performance']],
   ['Service','help','Questions, tickets and grievances with a clear owner.', () => { const st = ['Open','In progress','Resolved']; return [S.tickets.filter(t => t.status !== 'Resolved').length,'tickets still open', st.map(s => [s, S.tickets.filter(t => t.status === s).length]),'service']; }],
 ];
 const preview = () => { const [big,label,rows,to] = EXPLORE[open][3](), max = Math.max(...rows.map(r => r[1]), 1);
@@ -40,7 +41,7 @@ const preview = () => { const [big,label,rows,to] = EXPLORE[open][3](), max = Ma
 function home() {
   const n = waiting().length, me = person(S.me), first = me.name.split(' ')[0], h = new Date().getHours();
   const nums = [['Leave requests', S.leaves.filter(l => l.status === 'Pending').length, 'leave:1'], ['Expense claims', S.claims.filter(c => c.status === 'Pending').length, 'expenses:0'],
-    ['Open tickets', S.tickets.filter(t => t.status !== 'Resolved').length, 'service:1'], ['People', S.people.length, 'core:0']];
+    ['Open tickets', S.tickets.filter(t => t.status !== 'Resolved').length, 'service:1'], ['People', (S.staff || S.people).length /* NUI-11: live headcount */, 'core:0']];
   return `<section class="hello">
     <div class="seg"><span>Home for</span>${[['team','My team'],['me','Me']].map(([k,l]) => `<button class="${view===k?'on':''}" data-act="home-view" data-arg="${k}" aria-pressed="${view===k}">${l}</button>`).join('')}</div>
     <span class="eyebrow">${new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long', year:'numeric'})}</span>
