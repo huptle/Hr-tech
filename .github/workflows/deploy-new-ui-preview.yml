@@ -164,6 +164,22 @@ jobs:
               rm -f docker-compose.override.yml
             fi
 
+            # NUI-13: one-time fix so the HR backend (8091) can make PDFs (payslips): its PDF tool loads styles
+            # through the site URL, so point host_name at the internal frontend instead of the public address.
+            if [ ! -f .nui13-pdf-host-done ]; then
+              HB=$(docker ps --format '{{.Names}}' | grep -E '^huptle-hrms-backend' | head -1 || true)
+              if [ -n "$HB" ]; then
+                if docker exec "$HB" bench --site frontend set-config host_name http://frontend:8080; then
+                  touch .nui13-pdf-host-done
+                  echo "HR backend host_name set on $HB: $(docker exec "$HB" sh -c 'grep -o "\"host_name\"[^,}]*" sites/frontend/site_config.json' || true)"
+                else
+                  echo "WARN: could not set host_name on $HB"
+                fi
+              else
+                echo "WARN: HR backend container not found; host_name not set"
+              fi
+            fi
+
             printf '%s' "$GHCR_READ_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             APP_PORT=$(grep '^APP_PORT=' .env | cut -d= -f2 || true)
             export DOCKER_IMAGE APP_PORT="${APP_PORT:-3005}"
