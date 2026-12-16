@@ -1,7 +1,7 @@
 // NUI-7: Payroll from Frappe HR, shaped for the new UI (monthly run, payslips, salary components).
 import "server-only";
 
-import { FrappeError, callPost, getDoc, getList, insertDoc } from "@/lib/frappe";
+import { FrappeError, callPost, getDoc, getList, insertDoc, runDocMethod, updateDoc } from "@/lib/frappe";
 import { listCompanies } from "@/lib/core-hr";
 import { dayInTz } from "@/lib/attendance";
 
@@ -73,10 +73,23 @@ export async function payrollAction(action: "create" | "calculate" | "submit", m
       });
       entry = created;
     }
-    await runMethod(entry.name, "fill_employee_details");
+    // NUI-7b: fill_employee_details only fills the table in memory; save the rows it returns onto the entry.
+    if (entry.docstatus === 0) {
+      type Row = { employee: string; employee_name?: string; department?: string; designation?: string; is_salary_withheld?: number };
+      const { doc } = await runDocMethod<{ employees?: Row[] }>("Payroll Entry", entry.name, "fill_employee_details");
+      const rows = (doc?.employees || []).map((e) => ({ employee: e.employee, employee_name: e.employee_name, department: e.department, designation: e.designation, is_salary_withheld: e.is_salary_withheld || 0 }));
+      if (!rows.length) throw new FrappeError("No employees with a salary structure were found for this month.", 400);
+      await updateDoc("Payroll Entry", entry.name, { employees: rows, number_of_employees: rows.length });
+    }
   } else {
     if (!entry) throw new FrappeError("Start the payroll run first (Lock attendance).", 400);
-    await runMethod(entry.name, action === "calculate" ? "create_salary_slips" : "submit_salary_slips");
+    if (action === "calculate") {
+      // NUI-7b: submitting the Payroll Entry is Frappe's normal step; its submit creates the salary slips.
+      if (entry.docstatus === 0) await updateDoc("Payroll Entry", entry.name, { docstatus: 1 });
+      else if (!entry.salary_slips_created) await runMethod(entry.name, "create_salary_slips");
+    } else {
+      await runMethod(entry.name, "submit_salary_slips");
+    }
   }
   return payrollOverview(start.slice(0, 7));
 }

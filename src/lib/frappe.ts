@@ -114,6 +114,12 @@ export async function callPost<T>(method: string, args: Record<string, unknown>,
   return json.message;
 }
 
+// NUI-7b: run_doc_method also returns the changed doc in `docs`; Frappe does not save it, so callers save what they need.
+export async function runDocMethod<D>(dt: string, dn: string, method: string, timeoutMs = 120000): Promise<{ message: unknown; doc: D | null }> {
+  const json = await call<{ message?: unknown; docs?: D[] }>(`/api/method/run_doc_method`, { method: "POST", body: JSON.stringify({ dt, dn, method }) }, timeoutMs);
+  return { message: json.message, doc: json.docs?.[0] ?? null };
+}
+
 export async function getFile(path: string): Promise<{ body: ArrayBuffer; type: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 60000);
