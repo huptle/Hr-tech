@@ -46,15 +46,37 @@
       const v = email.value.trim();
       if (!A.validEmail(v)) { email.setAttribute('aria-invalid', 'true'); email.focus(); return show('Enter a valid work email, like name@company.com.'); }
       if (pass.value.length < 8) { pass.setAttribute('aria-invalid', 'true'); pass.focus(); return show('Your password must be at least 8 characters.'); }
+      if (signup && $('#name').value.trim().length < 2) { $('#name').focus(); return show('Enter your name.'); }
+      if (signup && !$('#code').value.trim()) { $('#code').focus(); return show('Enter the team access code from your Huptle admin.'); }
       go.disabled = true;
       const label = go.innerHTML;
-      go.innerHTML = '<span class="spin"></span><span>Signing in…</span>';
-      /* NUI-1: real sign-in against the HR portal accounts */
-      A.signIn(v.toLowerCase(), pass.value).then(error => {
+      go.innerHTML = `<span class="spin"></span><span>${signup ? 'Creating account…' : 'Signing in…'}</span>`;
+      /* NUI-1: real sign-in. NUI-14: or create an HR account with the team access code */
+      const done = signup ? createAccount(v.toLowerCase(), pass.value) : A.signIn(v.toLowerCase(), pass.value);
+      done.then(error => {
         if (!error) return enter();
         go.disabled = false; go.innerHTML = label; pass.value = ''; pass.focus(); show(error);
       });
     });
     email.focus();
+
+    /* NUI-14: "Create account" appears only when the server has a team access code set */
+    let signup = false;
+    const createAccount = (em, pw) => fetch('/api/v1/auth/signup', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: $('#name').value.trim(), email: em, password: pw, code: $('#code').value.trim() }) })
+      .then(async r => r.ok ? null : ((await r.json().catch(() => ({}))).error || 'Could not create the account.')).catch(() => 'Could not reach Huptle. Check your connection.');
+    const setMode = on => {
+      signup = on; err.classList.remove('on');
+      $('#f-name').hidden = !on; $('#f-code').hidden = !on;
+      $('h2').textContent = on ? 'Create your account.' : 'Sign in with email.';
+      $('.sub').textContent = on ? 'Use your work email and the team access code from your Huptle admin.' : 'Enter your work email and password.';
+      go.querySelector('span').textContent = on ? 'Create account' : 'Sign in';
+      pass.autocomplete = on ? 'new-password' : 'current-password';
+      $('#note').hidden = on;
+      $('#mode-link').textContent = on ? 'Already have an account? Sign in' : 'New to Huptle? Create an account';
+      (on ? $('#name') : email).focus();
+    };
+    $('#mode-link').addEventListener('click', e => { e.preventDefault(); setMode(!signup); });
+    fetch('/api/v1/auth/signup', { credentials: 'same-origin' }).then(r => r.json()).then(j => { if (j.enabled) $('#mode').hidden = false; }).catch(() => {});
   }
 })();

@@ -19,6 +19,7 @@ const SESSION_OPTIONAL_PATHS = new Set([
   "/hrms-app/login.html",
   "/hrms-app/login-email.html",
   "/api/v1/auth/login",
+  "/api/v1/auth/signup", // NUI-14: create an account with the team access code
 ]);
 
 function getSecret(): Uint8Array | null {

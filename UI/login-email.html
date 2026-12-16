@@ -37,12 +37,15 @@ try { document.documentElement.dataset.theme = localStorage.getItem('huptle-them
       <h2>Sign in with email.</h2>
       <p class="sub">Enter your work email and password.</p>
       <form id="email-form" novalidate>
+        <div class="field" id="f-name" hidden><label for="name">Your name</label><div class="inp"><input id="name" type="text" autocomplete="name" placeholder="First and last name" maxlength="120"></div></div><!-- NUI-14 -->
         <div class="field"><label for="email">Email ID</label><div class="inp"><input id="email" type="email" autocomplete="username" placeholder="name@company.com" inputmode="email"></div></div>
         <div class="field"><label for="password">Password</label><div class="inp has-eye"><input id="password" type="password" autocomplete="current-password" placeholder="At least 8 characters"><button class="eye" id="eye" type="button" aria-label="Show or hide password" aria-pressed="false">Show</button></div></div>
+        <div class="field" id="f-code" hidden><label for="code">Team access code</label><div class="inp"><input id="code" type="password" autocomplete="off" placeholder="From your Huptle admin"></div></div><!-- NUI-14 -->
         <div class="err" id="err" role="alert"></div>
         <button class="go" id="go" type="submit"><svg viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="4" fill="#fff"/><path fill="#324975" d="M8 6h4.500v7h5V6H22v18h-4.500v-7.500h-5V24H8z"/></svg><span>Sign in</span></button>
       </form>
-      <div class="demo">Use the same email and password as the Huptle HR portal.</div><!-- NUI-1 -->
+      <div class="demo" id="note">Sign in with your Huptle HR account.</div><!-- NUI-1, NUI-14 -->
+      <p class="demo" id="mode" hidden><a href="#" id="mode-link">New to Huptle? Create an account</a></p><!-- NUI-14 -->
     </section></div>
   </main>
 </div>
