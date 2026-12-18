@@ -361,3 +361,23 @@ model HrPolicyAck {
 
   @@unique([policyId, userId, version])
 }
+
+// NUI-20: people development records kept per company: feedback, one-to-ones, 360 requests, improvement plans,
+// 9-box placements, succession, career paths and development plans, certifications and training needs.
+// `kind` says which one; `data` holds its fields (checked by the server for each kind).
+model HrTalentRecord {
+  id            String   @id @default(cuid())
+  company       String
+  kind          String
+  emp           String   @default("")
+  empName       String   @default("")
+  status        String   @default("")
+  data          Json
+  createdById   String
+  createdByName String   @default("")
+  updatedByName String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([company, kind])
+}
