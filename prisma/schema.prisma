@@ -248,3 +248,116 @@ model HrInvite {
 
   @@index([email])
 }
+
+// NUI-19: engagement (announcements, recognition, pulse surveys) and the policy and SOP library.
+// Everything is kept per company (HrUser.company).
+model HrAnnouncement {
+  id            String               @id @default(cuid())
+  company       String
+  title         String
+  body          String
+  audience      String               @default("Everyone")
+  status        String               @default("Published") // Draft | Published | Archived
+  createdById   String
+  createdByName String               @default("")
+  publishedAt   DateTime?
+  createdAt     DateTime             @default(now())
+  reads         HrAnnouncementRead[]
+
+  @@index([company])
+}
+
+model HrAnnouncementRead {
+  id             String         @id @default(cuid())
+  announcementId String
+  userId         String
+  readAt         DateTime       @default(now())
+  announcement   HrAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, userId])
+}
+
+model HrKudos {
+  id         String        @id @default(cuid())
+  company    String
+  toEmployee String
+  toName     String
+  fromUserId String
+  fromName   String
+  value      String        @default("")
+  message    String
+  createdAt  DateTime      @default(now())
+  likes      HrKudosLike[]
+
+  @@index([company, createdAt])
+}
+
+model HrKudosLike {
+  id      String  @id @default(cuid())
+  kudosId String
+  userId  String
+  kudos   HrKudos @relation(fields: [kudosId], references: [id], onDelete: Cascade)
+
+  @@unique([kudosId, userId])
+}
+
+model HrSurvey {
+  id            String             @id @default(cuid())
+  company       String
+  title         String
+  questions     Json // [{ q: string, driver: string }]
+  status        String             @default("Open") // Open | Closed
+  createdById   String
+  createdByName String             @default("")
+  closesAt      DateTime?
+  createdAt     DateTime           @default(now())
+  responses     HrSurveyResponse[]
+
+  @@index([company])
+}
+
+// Answers are anonymous: only a one-way hash of the user and survey is kept, to stop a second answer.
+model HrSurveyResponse {
+  id        String   @id @default(cuid())
+  surveyId  String
+  voterHash String
+  scores    Json // number 1 to 5 per question
+  comment   String   @default("")
+  createdAt DateTime @default(now())
+  survey    HrSurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+
+  @@unique([surveyId, voterHash])
+}
+
+model HrPolicy {
+  id            String        @id @default(cuid())
+  company       String
+  title         String
+  kind          String        @default("Policy") // Policy | SOP
+  version       String        @default("1.0")
+  summary       String        @default("")
+  body          String        @default("")
+  fileName      String        @default("")
+  fileType      String        @default("")
+  fileData      Bytes?
+  status        String        @default("Published") // Draft | Published | Retired
+  createdById   String
+  updatedByName String        @default("")
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  acks          HrPolicyAck[]
+
+  @@index([company])
+}
+
+model HrPolicyAck {
+  id       String   @id @default(cuid())
+  policyId String
+  version  String
+  userId   String
+  userName String
+  ackedAt  DateTime @default(now())
+  policy   HrPolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
+  @@unique([policyId, userId, version])
+}
