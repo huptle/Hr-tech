@@ -1,4 +1,3 @@
-/* eslint-disable -- static prototype scripts, not part of the Next.js app */
 /* Bottom dock (module navigation) and the floating HR assistant. */
 (() => {
 const {S,$,esc,icon,actions:A,modules,hooks} = HX;
@@ -43,7 +42,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { setTray(nu
 /* ---------- HR assistant ---------- */
 /* the Huptle mark: a white square with the H cut out */
 const MARK = '<svg class="mark" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="3" fill="#fff"/><path fill="#3d507b" d="M8 6h4.500v7h5V6H22v18h-4.500v-7.500h-5V24H8z"/></svg>';
-const fab = document.createElement('button'); fab.id = 'botbtn'; fab.innerHTML = MARK + '<b class="ai" aria-hidden="true">Ai<svg class="spark" viewBox="0 0 24 24"><path d="M12 1l2.600 8.400L23 12l-8.400 2.600L12 23l-2.600-8.400L1 12l8.400-2.600z"/></svg></b>'; fab.setAttribute('aria-label','Open HAi, Huptle AI'); fab.title = 'HAi · Huptle AI'; fab.setAttribute('aria-expanded','false');
+const fab = document.createElement('button'); fab.id = 'botbtn'; fab.innerHTML = MARK + '<b>HAi</b>'; fab.setAttribute('aria-label','Open HAi, Huptle AI'); fab.title = 'HAi · Huptle AI'; fab.setAttribute('aria-expanded','false');
 const bot = document.createElement('section'); bot.id = 'bot'; bot.hidden = true; bot.setAttribute('aria-label','HAi, Huptle AI');
 bot.innerHTML = `<header>${MARK}<span><b>HAi · Huptle AI</b><small>Scripted demo, no AI model connected yet</small></span><button type="button" aria-label="Close assistant">×</button></header>
   <div class="chat" aria-live="polite"></div>

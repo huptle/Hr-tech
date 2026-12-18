@@ -1,4 +1,3 @@
-/* eslint-disable -- static prototype scripts, not part of the Next.js app */
 /* Fictional sample data. Replace with API calls when a backend exists. */
 window.SEED = (() => {
   const people = [

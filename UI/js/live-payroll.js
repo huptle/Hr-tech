@@ -55,13 +55,16 @@ const run = () => {
 };
 
 /* ---------- payslips ---------- */
+/* people without salary access (role view) see only their own payslip */
+const visibleSlips = () => (HX.can && !HX.can('salary')) ? S.pay.slips.filter(s => s.emp === S.me) : S.pay.slips;
 const payslips = () => {
   if (errorCard()) return errorCard();
-  return card(monthName(S.pay.period.start), table(['Employee','<span>Gross</span>','Net','Status',''], S.pay.slips.map(s => `<tr tabindex="0" data-act="payslip" data-arg="${esc(s.emp)}"><td>${who(s.empName, s.emp)}</td><td>${money(s.gross)}</td><td><b>${money(s.net)}</b></td><td>${pill(s.status, s.status === 'Submitted' ? 'good' : 'warn')}</td><td class="num">View →</td></tr>`)), S.pay.slips.length ? `${S.pay.slips.length} payslip(s)` : 'No payslips yet: run payroll first');
+  const slips = visibleSlips();
+  return card(monthName(S.pay.period.start), table(['Employee','<span>Gross</span>','Net','Status',''], slips.map(s => `<tr tabindex="0" data-act="payslip" data-arg="${esc(s.emp)}"><td>${who(s.empName, s.emp)}</td><td>${money(s.gross)}</td><td><b>${money(s.net)}</b></td><td>${pill(s.status, s.status === 'Submitted' ? 'good' : 'warn')}</td><td class="num">View →</td></tr>`)), slips.length ? `${slips.length} payslip(s)` : S.pay.slips.length ? 'No payslip for you this month' : 'No payslips yet: run payroll first');
 };
 A.payslip = async empId => {
   if (S.payError) return toast('Payroll is not available: ' + S.payError);
-  const s = S.pay && S.pay.slips.find(x => x.emp === empId);
+  const s = S.pay && visibleSlips().find(x => x.emp === empId);
   if (!s) return toast('No payslip for this month yet');
   let d;
   try { d = await api().get('/api/v1/payroll/payslip?id=' + encodeURIComponent(s.id)); } catch (e) { return toast(e.message); }
