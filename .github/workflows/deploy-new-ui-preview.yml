@@ -93,12 +93,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # NUI-24: the server sometimes does not answer SSH for a short while ("dial tcp ...:22: i/o timeout").
+      # Wait up to 5 minutes for port 22 instead of failing the deploy on the first try.
+      - name: Wait until the server accepts SSH
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          for i in $(seq 1 30); do
+            if timeout 5 bash -c "</dev/tcp/$HOST/22" 2>/dev/null; then echo "SSH is reachable (try $i)"; exit 0; fi
+            echo "SSH not reachable yet (try $i of 30), waiting 10 s"; sleep 10
+          done
+          echo "The server did not accept SSH for 5 minutes"; exit 1
+
       - name: Ensure preview folder exists on VPS
         uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          timeout: 90s
           script: mkdir -p /opt/portal/Hr-tech-newui
 
       - name: Copy docker-compose.yml to VPS (preview)
@@ -107,6 +120,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          timeout: 90s
           source: docker-compose.yml
           target: /opt/portal/Hr-tech-newui
 
@@ -126,6 +140,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          timeout: 90s
           envs: DOCKER_IMAGE,GHCR_USER,GHCR_READ_TOKEN,HRMS_API_KEY,HRMS_API_SECRET,HR_SIGNUP_CODE,SMTP_USER,SMTP_PASS,MAIL_FROM
           script: |
             set -eu

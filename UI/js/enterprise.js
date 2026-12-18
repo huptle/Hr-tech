@@ -151,7 +151,7 @@ hooks.push((animate, view) => {
     const bento = view.querySelector('.bento');
     if (bento && !can('approve') && view.querySelector('[data-act=home-view][data-arg=team].on')) {
       bento.innerHTML = '<div class="empty">Your role has no team approvals. Switch to "Me" for your own items.</div>';
-      view.querySelector('.hello h1 em').textContent = 'No approvals assigned to your role.';
+      const em = view.querySelector('.hello h1 em'); if (em) em.textContent = 'No approvals assigned to your role.'; /* NUI-25: the greeting may live in Hupi */
     }
   }
   if (!can('export')) view.querySelectorAll('[data-act=export]').forEach(b => b.remove());

@@ -1,117 +1,373 @@
-/* NUI-17: Hupi, the Huptle mascot. An original character built from the Huptle "H" mark.
-   - HR version (navy, headset, clipboard) for Admin, HR and Manager views; Employee version (green, cap, coffee) for the Employee view
-   - Reacts to real events: approvals waiting or done, payroll published, clock in and out, payslip ready, evening clock-out reminder
-   - Select Hupi for a tip; "×" hides him (account menu brings him back); no motion for people who prefer reduced motion
-   Loaded after enterprise.js. */
+/* NUI-17 / NUI-25: Hupi, the Huptle buddy. Original characters built for Huptle.
+   - Three avatars for each side, picked in Hupi's settings: Hupi, Bolt (robot) and Mochi (cat).
+     HR colours and props for the Admin, HR and Manager views; employee colours and props for the Employee view
+   - Hupi's panel holds the day's briefing (the greeting and suggestions that used to sit at the top of Home),
+     and the chat (it replaces the HAi button). Quick commands open the right form: "apply leave tomorrow",
+     "show my payslip", "clock in", "claim expense", "raise ticket", "approvals", "go to payroll"
+   - Lives on the bottom edge: strolls now and then, can be dragged, and walks to a button to show where it is
+   - Reacts to real events (approvals, payroll, clock in and out, payslip ready) and to the season and time of day
+   - "×" or the account menu hides Hupi (the HAi button then comes back); no motion with reduced-motion settings */
 (() => {
-const {S, hooks, actions: A, toast} = HX;
-const KEY = 'huptle-hupi';
-let off = false; try { off = localStorage.getItem(KEY) === 'off'; } catch (e) {}
+const {S, $, esc, hooks, actions: A, toast} = HX;
+const store = { get: (k, d) => { try { const v = localStorage.getItem('huptle-hupi-' + k); return v === null ? d : v; } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem('huptle-hupi-' + k, v); } catch { /* private mode */ } } };
+let off = false; try { off = localStorage.getItem('huptle-hupi') === 'off'; } catch { /* private mode */ }
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wide = matchMedia('(min-width: 961px)');
 const isEmp = () => S.viewRole === 'Employee';
-const once = new Set();                           /* messages already shown in this visit */
+const side = () => isEmp() ? 'emp' : 'hr';
+const once = new Set();
+const today = () => new Date().toISOString().slice(0, 10);
+const first = () => { const p = (S.staff || []).find(x => x.id === S.me) || (S.people || []).find(x => x.id === S.me) || {}; return String(p.name || (S.live && S.live.user && S.live.user.name) || '').split(' ')[0]; };
 
 /* ---------- drawing ---------- */
+const AVATARS = { hupi: 'Hupi', bolt: 'Bolt', mochi: 'Mochi' };
+const COLORS = {
+  hupi: { hr: ['#324975', '#26385c'], emp: ['#2f7a5d', '#1f5c46'] },
+  bolt: { hr: ['#5b6f99', '#3f4f73'], emp: ['#2a8c8c', '#1d6b6b'] },
+  mochi: { hr: ['#7a5fb5', '#5d4791'], emp: ['#e0843a', '#b9692a'] },
+};
 const HELD = {
   clipboard: '<rect x="140" y="110" width="34" height="44" rx="5" fill="#ffd27a"/><rect x="149" y="105" width="16" height="9" rx="3" fill="#b98a2e"/><path d="M147 124h20M147 132h20M147 140h13" stroke="#8a6a20" stroke-width="2.5" stroke-linecap="round"/><path d="M152 147l4 4 8-9" stroke="#2f8a4b" stroke-width="3" fill="none" stroke-linecap="round"/>',
   tea: '<rect x="146" y="112" width="24" height="22" rx="5" fill="#fff" stroke="#c9d1e3" stroke-width="2"/><path d="M170 117q8 4 0 11" stroke="#c9d1e3" stroke-width="3" fill="none"/><path d="M153 106q3-5 0-9M161 106q3-5 0-9" stroke="#b7c0d6" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="150" y="118" width="16" height="3" rx="1.5" fill="#d9b382"/>',
   coffee: '<rect x="146" y="104" width="24" height="30" rx="5" fill="#fff" stroke="#c9d6cf" stroke-width="2"/><path d="M170 112q9 4 0 13" stroke="#c9d6cf" stroke-width="3" fill="none"/><path d="M152 98q3-6 0-10M160 98q3-6 0-10" stroke="#b7c4bd" stroke-width="2" fill="none" stroke-linecap="round"/>',
   envelope: '<rect x="140" y="112" width="38" height="27" rx="4" fill="#fff" stroke="#c9d6cf" stroke-width="2"/><path d="M141 114l18 13 18-13" stroke="#9cc7b6" stroke-width="2.5" fill="none"/><circle cx="170" cy="112" r="6" fill="#e5484d"/>',
+  balloon: '<path d="M160 150q-4-30 4-52" stroke="#9aa3b5" stroke-width="1.5" fill="none"/><ellipse cx="166" cy="78" rx="15" ry="19" fill="#ff7a93"/><path d="M162 96l4 5 4-5z" fill="#e5627c"/><ellipse cx="161" cy="71" rx="4" ry="6" fill="#fff" opacity=".45"/>',
 };
-function draw(emp, held, shades) {
-  const c = emp ? {b: '#2f7a5d', d: '#1f5c46'} : {b: '#324975', d: '#26385c'};
-  const face = shades
-    ? '<rect x="70" y="72" width="22" height="14" rx="5" fill="#1b2333"/><rect x="98" y="72" width="22" height="14" rx="5" fill="#1b2333"/><path d="M92 78h6" stroke="#1b2333" stroke-width="3"/>'
-    : '<g class="eyes"><circle cx="80" cy="80" r="6" fill="#1b2333"/><circle cx="110" cy="80" r="6" fill="#1b2333"/></g>';
-  const top = emp
-    ? '<path d="M55 52q40-36 80 0z" fill="#ffd27a"/><rect x="118" y="44" width="34" height="9" rx="4.5" fill="#e8b94f"/>'
-    : '<path d="M52 78q0-44 43-44t43 44" stroke="#9fb0d6" stroke-width="6" fill="none"/><rect x="44" y="70" width="14" height="22" rx="6" fill="#9fb0d6"/><rect x="132" y="70" width="14" height="22" rx="6" fill="#9fb0d6"/><path d="M50 90q2 18 22 20" stroke="#9fb0d6" stroke-width="3" fill="none"/><circle cx="74" cy="110" r="4" fill="#9fb0d6"/>';
-  const badge = emp
-    ? '<path d="M72 112l23 22 23-22" stroke="#ffd27a" stroke-width="4" fill="none"/><rect x="82" y="132" width="26" height="30" rx="5" fill="#fff"/><circle cx="95" cy="142" r="5" fill="#2f7a5d"/><rect x="87" y="150" width="16" height="4" rx="2" fill="#9cc7b6"/>'
-    : '<rect x="80" y="128" width="30" height="30" rx="6" fill="#fff"/><path d="M87 133h4.5v7h7v-7h4.5v20h-4.5v-8.5h-7v8.5H87z" fill="#324975"/>';
-  return `<svg viewBox="0 0 190 210" aria-hidden="true"><ellipse cx="95" cy="202" rx="46" ry="6" fill="rgba(40,55,95,.16)"/><g class="body">
-    <rect x="68" y="168" width="16" height="26" rx="8" fill="${c.d}"/><rect x="106" y="168" width="16" height="26" rx="8" fill="${c.d}"/>
-    <rect x="45" y="40" width="100" height="135" rx="34" fill="${c.b}"/>${badge}
-    <rect x="58" y="56" width="74" height="58" rx="24" fill="#fff"/>${face}
-    <circle cx="70" cy="97" r="5" fill="#ffc2cf"/><circle cx="120" cy="97" r="5" fill="#ffc2cf"/>
-    <path d="M85 97q10 9 20 0" stroke="#1b2333" stroke-width="3.5" fill="none" stroke-linecap="round"/>${top}
-    ${HELD[held] || ''}<rect x="128" y="112" width="20" height="13" rx="6.5" fill="${c.b}"/>
-    <g class="arm"><rect x="30" y="100" width="28" height="13" rx="6.5" fill="${c.b}" transform="rotate(-40 52 106)"/><circle cx="33" cy="86" r="8.5" fill="${c.b}"/></g></g></svg>`;
+const HATS = {
+  santa: '<path d="M52 50q43-40 86 0z" fill="#e5484d"/><path d="M96 14q40 4 46 34" stroke="#e5484d" stroke-width="12" fill="none" stroke-linecap="round"/><circle cx="144" cy="50" r="8" fill="#fff"/><rect x="48" y="44" width="94" height="12" rx="6" fill="#fff"/>',
+  party: '<path d="M78 46l17-40 17 40z" fill="#7fb3ff"/><path d="M84 32l22 0M88 22l14 0" stroke="#ffd27a" stroke-width="4"/><circle cx="95" cy="6" r="5" fill="#ff9eb5"/>',
+};
+function face(o, dark = '#1b2333') {
+  if (o.shades) return `<rect x="70" y="72" width="22" height="14" rx="5" fill="${dark}"/><rect x="98" y="72" width="22" height="14" rx="5" fill="${dark}"/><path d="M92 78h6" stroke="${dark}" stroke-width="3"/>`;
+  if (o.sleepy) return `<path d="M73 81q7 5 14 0M103 81q7 5 14 0" stroke="${dark}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+  return `<g class="eyes"><circle cx="80" cy="80" r="6" fill="${dark}"/><circle cx="110" cy="80" r="6" fill="${dark}"/><circle cx="82" cy="78" r="2" fill="#fff"/><circle cx="112" cy="78" r="2" fill="#fff"/></g>`;
+}
+const legs = c => `<rect x="68" y="168" width="16" height="26" rx="8" fill="${c[1]}" class="leg l"/><rect x="106" y="168" width="16" height="26" rx="8" fill="${c[1]}" class="leg r"/>`;
+const arm = c => `<rect x="128" y="112" width="20" height="13" rx="6.5" fill="${c[0]}"/><g class="arm"><rect x="30" y="100" width="28" height="13" rx="6.5" fill="${c[0]}" transform="rotate(-40 52 106)"/><circle cx="33" cy="86" r="8.5" fill="${c[0]}"/></g>`;
+const smile = (o, col = '#1b2333') => o.sleepy ? `<ellipse cx="95" cy="100" rx="5" ry="6" fill="${col}"/>` : `<path d="M85 97q10 9 20 0" stroke="${col}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+const BODIES = {
+  hupi: (c, emp, o) => `${legs(c)}<rect x="45" y="40" width="100" height="135" rx="34" fill="${c[0]}"/>
+    ${emp ? '<path d="M72 112l23 22 23-22" stroke="#ffd27a" stroke-width="4" fill="none"/><rect x="82" y="132" width="26" height="30" rx="5" fill="#fff"/><circle cx="95" cy="142" r="5" fill="#2f7a5d"/><rect x="87" y="150" width="16" height="4" rx="2" fill="#9cc7b6"/>'
+      : '<rect x="80" y="128" width="30" height="30" rx="6" fill="#fff"/><path d="M87 133h4.5v7h7v-7h4.5v20h-4.5v-8.5h-7v8.5H87z" fill="#324975"/>'}
+    <rect x="58" y="56" width="74" height="58" rx="24" fill="#fff"/>${face(o)}<circle cx="70" cy="97" r="5" fill="#ffc2cf"/><circle cx="120" cy="97" r="5" fill="#ffc2cf"/>${smile(o)}
+    ${o.hat ? '' : emp ? '<path d="M55 52q40-36 80 0z" fill="#ffd27a"/><rect x="118" y="44" width="34" height="9" rx="4.5" fill="#e8b94f"/>'
+      : '<path d="M52 78q0-44 43-44t43 44" stroke="#9fb0d6" stroke-width="6" fill="none"/><rect x="44" y="70" width="14" height="22" rx="6" fill="#9fb0d6"/><rect x="132" y="70" width="14" height="22" rx="6" fill="#9fb0d6"/><path d="M50 90q2 18 22 20" stroke="#9fb0d6" stroke-width="3" fill="none"/><circle cx="74" cy="110" r="4" fill="#9fb0d6"/>'}`,
+  bolt: (c, emp, o) => `${legs(c)}<path d="M95 40V20" stroke="${c[1]}" stroke-width="4"/><circle class="bulb" cx="95" cy="17" r="7" fill="#ffd27a"/>
+    <rect x="45" y="40" width="100" height="135" rx="18" fill="${c[0]}"/><circle cx="52" cy="50" r="3" fill="${c[1]}"/><circle cx="138" cy="50" r="3" fill="${c[1]}"/>
+    <rect x="56" y="52" width="78" height="60" rx="14" fill="#16202f"/>${face(o, '#5ff2e3')}${o.sleepy ? '' : '<path d="M85 97q10 8 20 0" stroke="#5ff2e3" stroke-width="3.5" fill="none" stroke-linecap="round"/>'}
+    <rect x="40" y="76" width="7" height="18" rx="3" fill="${c[1]}"/><rect x="143" y="76" width="7" height="18" rx="3" fill="${c[1]}"/>
+    ${emp ? '<path d="M62 118v50M128 118v50" stroke="#f2b84b" stroke-width="7" stroke-linecap="round"/><rect x="80" y="132" width="30" height="22" rx="5" fill="#e9f5f4"/><circle cx="88" cy="143" r="4" fill="#2a8c8c"/><rect x="95" y="140" width="11" height="3" rx="1.5" fill="#9fd1d1"/>'
+      : '<path d="M88 116h14l-3 6 5 30-9 8-9-8 5-30z" fill="#e5484d"/><rect x="66" y="160" width="58" height="6" rx="3" fill="#3f4f73" opacity=".5"/>'}`,
+  mochi: (c, emp, o) => `${legs(c)}<path d="M54 62l6-40 26 26zM136 62l-6-40-26 26z" fill="${c[0]}"/><path d="M60 52l3-20 14 14zM130 52l-3-20-14 14z" fill="#ffc2cf"/>
+    <rect x="45" y="40" width="100" height="135" rx="46" fill="${c[0]}"/><ellipse cx="95" cy="88" rx="40" ry="32" fill="#fff4e8"/>${face(o)}
+    <path d="M91 92l4 4 4-4z" fill="#ff8fa3"/><path d="M95 96q-5 6-10 3M95 96q5 6 10 3" stroke="#1b2333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M58 90l-16-3M58 96l-15 3M132 90l16-3M132 96l15 3" stroke="#c9b8a6" stroke-width="2" stroke-linecap="round"/><circle cx="68" cy="99" r="5" fill="#ffc2cf"/><circle cx="122" cy="99" r="5" fill="#ffc2cf"/>
+    ${emp ? '<path d="M50 122q45 18 90 0v10q-45 18-90 0z" fill="#2f7a5d"/><path d="M118 128l8 30h-12l-4-28z" fill="#2f7a5d"/>'
+      : o.shades || o.sleepy ? '' : '<circle cx="80" cy="80" r="11" fill="none" stroke="#1b2333" stroke-width="2.5"/><circle cx="110" cy="80" r="11" fill="none" stroke="#1b2333" stroke-width="2.5"/><path d="M91 80h8" stroke="#1b2333" stroke-width="2.5"/>'}
+    ${emp ? '' : '<rect x="80" y="140" width="30" height="22" rx="5" fill="#fff"/><path d="M87 145h3.5v5h5v-5h3.5v13h-3.5v-5h-5v5H87z" fill="#7a5fb5"/>'}`,
+};
+function draw(av, emp, o = {}) {
+  const c = COLORS[av][emp ? 'emp' : 'hr'];
+  return `<svg viewBox="0 0 190 210" aria-hidden="true"><ellipse class="shadow" cx="95" cy="202" rx="46" ry="6" fill="rgba(40,55,95,.16)"/><g class="body">
+    ${BODIES[av](c, emp, o)}${o.hat ? HATS[o.hat] : ''}${HELD[o.held] || ''}${arm(c)}</g>${o.sleepy ? '<text class="zz" x="140" y="40" font-size="22" font-weight="700" fill="#9fb0d6">z</text>' : ''}</svg>`;
+}
+const avatar = () => { const a = store.get('av-' + side(), 'hupi'); return AVATARS[a] ? a : 'hupi'; };
+
+/* the season, the weekday and the hour change Hupi's look (can be turned off in settings) */
+function mood() {
+  if (store.get('season', 'on') !== 'on') return {};
+  const d = new Date(), m = d.getMonth() + 1, day = d.getDate(), h = d.getHours();
+  const birthday = S.eng && (S.eng.celebrate || []).some(c => c.inDays === 0);
+  return {
+    hat: m === 12 && day >= 15 ? 'santa' : m === 1 && day <= 3 ? 'party' : birthday ? 'party' : '',
+    shades: d.getDay() === 5 && h >= 15,
+    sleepy: h >= 21 || h < 6,
+    balloon: birthday,
+  };
 }
 
-/* ---------- element ---------- */
+/* ---------- elements ---------- */
 const root = document.createElement('div');
 root.id = 'hupi'; root.hidden = off;
-root.innerHTML = '<button class="fig" type="button" aria-label="Hupi, your Huptle buddy: select for a tip"></button><button class="x" type="button" aria-label="Hide Hupi">×</button><div class="say" role="status" aria-live="polite"></div>';
-document.body.appendChild(root);
+root.innerHTML = '<button class="fig" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Hupi, your Huptle buddy: open today\'s briefing and chat"></button><button class="x" type="button" aria-label="Hide Hupi">×</button><div class="say" role="status" aria-live="polite"></div>';
+const panel = document.createElement('section');
+panel.id = 'hupi-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Hupi');
+document.body.append(root, panel);
 const fig = root.querySelector('.fig'), say = root.querySelector('.say');
-let pose = {emp: null, held: null, shades: false}, sayTimer = 0, sayAct = null;
-const setPose = (held, shades = false) => {
-  const emp = isEmp();
-  if (pose.emp === emp && pose.held === held && pose.shades === shades) return;
-  pose = {emp, held, shades}; fig.innerHTML = draw(emp, held, shades); root.classList.toggle('emp', emp);
-};
+let pose = '', held = 'clipboard', sayTimer = 0, sayAct = null;
+
+function setPose(h = held) {
+  held = h;
+  const md = mood(), emp = isEmp(), av = avatar();
+  const o = { held: md.balloon && h !== 'envelope' ? 'balloon' : h, hat: md.hat, shades: md.shades || (emp && h === 'coffee-shades'), sleepy: md.sleepy && h !== 'envelope' };
+  if (o.held === 'coffee-shades') o.held = 'coffee';
+  const key = [av, emp, o.held, o.hat, o.shades, o.sleepy].join('|');
+  if (key === pose) return;
+  pose = key; fig.innerHTML = draw(av, emp, o); root.className = `${emp ? 'emp' : 'hr'} av-${av}`;
+}
 const play = cls => { root.classList.remove(cls); void root.offsetWidth; root.classList.add(cls); setTimeout(() => root.classList.remove(cls), 2400); };
 const speak = (text, act, ms = 6500) => {
-  if (off) return;
+  if (off || !panel.hidden) return;
   say.textContent = text; say.classList.add('on'); say.classList.toggle('go', !!act); sayAct = act || null;
   clearTimeout(sayTimer); sayTimer = setTimeout(() => say.classList.remove('on'), ms);
 };
 const confetti = () => {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (reduce) return;
   const colors = ['#ffd27a', '#7fb3ff', '#ff9eb5', '#7ed3a6', '#c5a3ff'];
-  for (let i = 0; i < 16; i++) {
-    const b = document.createElement('i'); b.className = 'bit';
-    b.style.background = colors[i % colors.length];
-    b.style.setProperty('--dx', (Math.random() * 120 - 90) + 'px'); b.style.setProperty('--dy', (-60 - Math.random() * 90) + 'px');
+  for (let i = 0; i < 18; i++) {
+    const b = document.createElement('i'); b.className = 'bit'; b.style.background = colors[i % colors.length];
+    b.style.setProperty('--dx', (Math.random() * 140 - 70) + 'px'); b.style.setProperty('--dy', (-60 - Math.random() * 100) + 'px');
     root.appendChild(b); setTimeout(() => b.remove(), 1200);
   }
 };
 say.addEventListener('click', () => { const a = sayAct; say.classList.remove('on'); if (a) a(); });
-root.querySelector('.x').addEventListener('click', () => { setOff(true); toast('Hupi is taking a break. Bring him back from your account menu.'); });
-const setOff = v => { off = v; root.hidden = v; try { localStorage.setItem(KEY, v ? 'off' : 'on'); } catch (e) {} };
-A['hupi-toggle'] = () => { setOff(!off); if (!off) { play('wave'); speak(isEmp() ? 'Hi again! 👋' : 'Back to work! 👋'); } };
-HX.hupiOn = () => !off;
 
-/* ---------- what is going on ---------- */
-const pending = () => [
+/* with Hupi on a wide screen, the chat lives in Hupi and the HAi button steps aside */
+const syncChat = () => document.body.classList.toggle('hupi-chat', !off && wide.matches);
+wide.addEventListener?.('change', () => { syncChat(); place(homeX(), true); });
+const setOff = v => { off = v; root.hidden = v; if (v) closePanel(); try { localStorage.setItem('huptle-hupi', v ? 'off' : 'on'); } catch { /* private mode */ } syncChat(); if (HX.refresh) HX.refresh(); };
+root.querySelector('.x').addEventListener('click', () => { setOff(true); toast('Hupi is taking a break. Bring Hupi back from your account menu.'); });
+A['hupi-toggle'] = () => { setOff(!off); if (!off) { place(homeX(), true); play('wave'); speak(isEmp() ? 'Hi again! 👋' : 'Back to work! 👋'); } };
+HX.hupiOn = () => !off && wide.matches;
+
+/* ---------- position on the bottom edge ---------- */
+const W = 70;
+let x = 0, walking = 0, dragging = false;
+const dockBox = () => { const d = document.querySelector('#dock .dockbar'); return d ? d.getBoundingClientRect() : null; };
+const clampX = v => Math.max(12, Math.min(innerWidth - W - 12, v));
+const homeX = () => { const r = parseFloat(store.get('x', '')); return clampX(Number.isFinite(r) ? r * innerWidth : innerWidth - W - 40); };
+function place(nx, instant) {
+  nx = clampX(nx);
+  const dist = Math.abs(nx - x), ms = instant || reduce ? 0 : Math.min(4000, 400 + dist * 7);
+  root.classList.toggle('left', nx < x);
+  root.style.transition = ms ? `left ${ms}ms linear` : 'none';
+  if (ms) { root.classList.add('walking'); clearTimeout(walking); walking = setTimeout(() => root.classList.remove('walking'), ms); }
+  x = nx; root.style.left = x + 'px';
+  if (!panel.hidden) placePanel();
+  return ms;
+}
+/* a stroll: somewhere on the bottom edge that is not behind the dock */
+function stroll() {
+  if (off || dragging || reduce || document.hidden || !panel.hidden || say.classList.contains('on') || store.get('roam', 'on') !== 'on') return;
+  const d = dockBox(), zones = [];
+  if (d) { if (d.left - W - 24 > 40) zones.push([24, d.left - W - 24]); if (innerWidth - W - 24 > d.right + 24) zones.push([d.right + 24, innerWidth - W - 24], [d.right + 24, innerWidth - W - 24]); }
+  else zones.push([24, innerWidth - W - 24]);
+  const [a, b] = zones[Math.floor(Math.random() * zones.length)];
+  const ms = place(a + Math.random() * Math.max(0, b - a));
+  setTimeout(() => { if (Math.random() < 0.3) play('look'); }, ms + 200);
+  setTimeout(() => { if (!dragging && panel.hidden && Math.random() < 0.5) place(homeX()); }, ms + 9000);
+}
+setInterval(stroll, 34000);
+
+/* drag along the bottom edge; where Hupi is dropped becomes home */
+let down = null;
+fig.addEventListener('pointerdown', e => { down = { px: e.clientX, x }; });
+addEventListener('pointermove', e => {
+  if (!down) return;
+  if (!dragging && Math.abs(e.clientX - down.px) > 6) { dragging = true; root.classList.add('drag'); fig.setPointerCapture?.(e.pointerId); }
+  if (dragging) { root.style.transition = 'none'; root.classList.toggle('left', e.clientX < down.px); x = clampX(down.x + e.clientX - down.px); root.style.left = x + 'px'; if (!panel.hidden) placePanel(); }
+});
+addEventListener('pointerup', () => {
+  if (dragging) { store.set('x', (x / innerWidth).toFixed(4)); setTimeout(() => { dragging = false; root.classList.remove('drag'); }, 0); }
+  down = null;
+});
+addEventListener('resize', () => place(homeX(), true));
+
+/* walk to something on the screen and point at it */
+function showMe(el, note) {
+  if (!el) return false;
+  closePanel();
+  el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  setTimeout(() => {
+    const r = el.getBoundingClientRect();
+    const ms = place(r.left + r.width / 2 - W / 2);
+    setTimeout(() => {
+      root.classList.add('point'); el.classList.add('hupi-ping');
+      if (note) speak(note, null, 5000);
+      setTimeout(() => { root.classList.remove('point'); el.classList.remove('hupi-ping'); }, 3200);
+    }, ms + 60);
+  }, reduce ? 0 : 350);
+  return true;
+}
+const visible = sel => [...document.querySelectorAll(sel)].find(e => e.offsetParent !== null && !e.closest('#hupi-panel'));
+const goHash = h => { if (location.hash !== '#/' + h) location.hash = '#/' + h; };
+
+/* ---------- today's briefing ---------- */
+const pendingFor = () => [
   ...(S.leaves || []).filter(l => l.status === 'Pending' && l.emp !== S.me),
   ...(S.claims || []).filter(c => c.status === 'Pending' && c.emp !== S.me),
   ...(S.trips || []).filter(t => t.status === 'Pending' && t.emp !== S.me),
 ].length;
 const mySlip = () => S.pay && Array.isArray(S.pay.slips) ? S.pay.slips.find(s => s.emp === S.me && s.status === 'Submitted') : null;
-const TIPS = {
-  hr: ['Tip: the Approval centre lets you approve many requests at once.', 'Tip: press Ctrl K (⌘K on Mac) to find any person or screen.', 'Tip: switch "Viewing as" to see what an employee sees.', 'Tip: Analytics shows headcount, hires and exits at a glance.'],
-  emp: ['Tip: apply for leave straight from Home.', 'Tip: your payslips are under Pay → Payslips.', 'Forgot to clock out? Raise a correction under Time → My attendance.', 'Tip: set your goals under Grow → Performance.'],
-};
-let tip = 0;
-fig.addEventListener('click', () => { play('wave'); const list = TIPS[isEmp() ? 'emp' : 'hr']; speak(list[tip++ % list.length]); });
+const nameOf = id => ((S.staff || []).find(p => p.id === id) || {}).name || id;
+const dayName = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+function brief() {
+  const t = today(), items = [], add = (icon, text, run, find, note) => items.push({ icon, text, run, find, note });
+  const celebrate = (S.eng && S.eng.celebrate || []).filter(c => c.inDays <= 1 && c.emp !== S.me);
+  const onLeave = (S.leaves || []).filter(l => l.status === 'Approved' && l.from <= t && l.to >= t && l.emp !== S.me);
+  const survey = S.eng && (S.eng.surveys || []).find(s => s.status === 'Open' && !s.answered);
+  const policy = S.eng && (S.eng.policies || []).find(p => p.status === 'Published' && !p.acked);
+  const unread = (S.announcements || []).filter(a => !a.ack);
+  if (!isEmp()) {
+    const n = pendingFor();
+    if (n) add('✅', `${n} request${n === 1 ? '' : 's'} waiting for your approval`, () => A.approvals && A.approvals(), '.bento .cell .btn.pri, [data-act=quick]', 'Approve right here, or open the Approval centre');
+    const p = S.pay;
+    if (p && p.period && p.step < 5 && new Date().getDate() >= 18) add('💰', `${new Date(p.period.start + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })} payroll is at step ${p.step + 1} of 5`, () => goHash('payroll'));
+    const tickets = (S.tickets || []).filter(x => x.status !== 'Resolved').length;
+    if (tickets) add('🎧', `${tickets} HR ticket${tickets === 1 ? '' : 's'} still open`, () => goHash('service/1'));
+    const pre = (S.pre || []).filter(l => l.status === 'Waiting').length;
+    if (pre) add('🧳', `${pre} new joiner${pre === 1 ? ' has' : 's have'} not sent pre-boarding details yet`, () => goHash('transitions/pre-boarding'));
+    const flagged = S.tix ? S.tix.tickets.filter(x => x.status === 'Flagged').length : 0;
+    if (flagged) add('✈️', `${flagged} travel ticket${flagged === 1 ? ' is' : 's are'} outside the entitlement`, () => goHash('expenses/travel-ticket-entitlement-and-reimbursement'));
+    const certs = S.dev ? S.dev.cert.filter(c => c.expires && c.expires >= t && c.expires <= new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10)).length : 0;
+    if (certs) add('📜', `${certs} certification${certs === 1 ? ' expires' : 's expire'} in the next 30 days`, () => goHash('learning/1'));
+  } else {
+    const h = new Date().getHours();
+    if (!S.clockedAt && h < 15) add('⏰', 'You have not clocked in yet', () => A.punch && A.punch(), '[data-act=punch]', 'Clock in here');
+    if (S.clockedAt && h >= 18) add('🌙', 'Clock out when you are done for the day', () => A.punch && A.punch(), '[data-act=punch]', 'Clock out here');
+    const slip = mySlip();
+    if (slip) add('💌', 'Your payslip is ready', () => A.payslip && A.payslip(S.me));
+    const mine = (S.leaves || []).filter(l => l.emp === S.me && l.status === 'Pending').length;
+    if (mine) add('⏳', mine === 1 ? 'Your leave request is waiting for approval' : `${mine} of your leave requests are waiting for approval`, () => goHash('leave'));
+    const bal = Object.entries(S.leaveBal || {})[0];
+    if (bal) add('🏖️', `${bal[1].total - bal[1].used} ${bal[0]} days left`, () => A['leave-new'] && A['leave-new'](), '[data-act=leave-new]', 'Apply for leave from here');
+    const next = Object.keys(S.holidays || {}).filter(d => d >= t).sort()[0];
+    if (next) add('🎉', `Next holiday: ${S.holidays[next]}, ${dayName(next)}`, null);
+    const oo = S.dev && S.dev.oneonone.find(r => r.emp === S.me && r.status === 'Scheduled' && r.date >= t);
+    if (oo) add('🗓️', `One-to-one on ${dayName(oo.date)}: ${oo.topic}`, () => goHash('performance/continuous-feedback-and-one-to-ones'));
+  }
+  if (onLeave.length) add('🌴', `${onLeave.slice(0, 2).map(l => nameOf(l.emp).split(' ')[0]).join(' and ')}${onLeave.length > 2 ? ` and ${onLeave.length - 2} more` : ''} on leave today`, () => goHash('leave'));
+  celebrate.slice(0, 2).forEach(c => add(c.kind === 'Birthday' ? '🎂' : '🏅', `${c.empName.split(' ')[0]}'s ${c.kind === 'Birthday' ? 'birthday' : `${c.years}-year work anniversary`} is ${c.inDays ? 'tomorrow' : 'today'}`,
+    () => A.wish && A.wish(`${c.emp}|Celebration|${c.kind === 'Birthday' ? 'Happy birthday! Wishing you a wonderful year ahead.' : `Congratulations on ${c.years} year${c.years > 1 ? 's' : ''} at Huptle!`}`)));
+  if (survey) add('📊', `Quick pulse survey: ${survey.title}`, () => A['survey-answer'] && A['survey-answer'](survey.id));
+  if (policy) add('📘', `Please read and accept: ${policy.title}`, () => A['policy-open'] && A['policy-open'](policy.id));
+  if (unread.length) add('📣', unread.length === 1 ? `New announcement: ${unread[0].t}` : `${unread.length} new announcements`, () => goHash('engage/announcements-and-internal-communication'));
+  return items;
+}
 
+/* ---------- the panel: today, chat, settings ---------- */
+let tab = 'today';
+const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+function placePanel() {
+  const w = Math.min(360, innerWidth - 24);
+  panel.style.width = w + 'px';
+  panel.style.left = Math.max(12, Math.min(innerWidth - w - 12, x + W / 2 - w / 2)) + 'px';
+}
+const QUICK = { emp: ['How many leave days do I have?', 'Show my payslip', 'Apply leave tomorrow'], hr: ['Show approvals', 'Go to payroll', 'Next holiday'] };
+function render() {
+  if (panel.hidden) return;
+  const av = avatar(), items = brief();
+  const head = `<header><span class="mini">${draw(av, isEmp(), {})}</span><span class="who"><b>${AVATARS[av]}</b><small>${isEmp() ? 'Your buddy at work' : 'Your HR buddy'}</small></span>
+    <nav>${[['today', 'Today'], ['chat', 'Ask'], ['set', '⚙']].map(([k, l]) => `<button type="button" data-hp-tab="${k}" class="${tab === k ? 'on' : ''}" ${k === 'set' ? 'aria-label="Settings"' : ''}>${l}</button>`).join('')}</nav>
+    <button type="button" class="close" aria-label="Close">×</button></header>`;
+  let body = '';
+  if (tab === 'today') {
+    body = `<div class="hp-hello"><h3>${greet()}${first() ? ', ' + esc(first()) : ''}.</h3><p>${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${items.length ? `${items.length} thing${items.length === 1 ? '' : 's'} for you` : 'nothing waiting'}</p></div>
+      <div class="hp-list">${items.map((it, i) => `<button type="button" class="hp-item" data-hp-item="${i}"><span class="ic">${it.icon}</span><span class="tx">${esc(it.text)}</span>${it.run || it.find ? '<span class="go">→</span>' : ''}</button>`).join('')
+        || `<p class="hp-empty">${isEmp() ? 'All set for today. Enjoy your work! ☕' : 'All caught up. Time for tea ☕'}</p>`}</div>
+      <div class="hp-actions">${isEmp() ? '<button type="button" class="btn sm pri" data-hp-do="punch">' + (S.clockedAt ? 'Clock out' : 'Clock in') + '</button><button type="button" class="btn sm" data-hp-do="leave-new">Apply leave</button><button type="button" class="btn sm" data-hp-do="ticket-new">Ask HR</button>'
+        : '<button type="button" class="btn sm pri" data-hp-do="approvals">Approval centre</button><button type="button" class="btn sm" data-hp-do="punch">' + (S.clockedAt ? 'Clock out' : 'Clock in') + '</button><button type="button" class="btn sm" data-hp-do="kudos-new">Recognise</button>'}</div>`;
+  } else if (tab === 'chat') {
+    body = `<div class="hp-chat" aria-live="polite">${(S.chat || []).slice(-30).map(m => `<div class="msg ${m.me ? 'me' : ''}">${esc(m.me ? m.t : m.t.replace(/I am HAi, your Huptle AI assistant/, `I am ${AVATARS[av]}, your Huptle buddy`))}</div>`).join('')}</div>
+      <div class="hp-chips">${QUICK[side()].map(q => `<button type="button" class="chip">${q}</button>`).join('')}</div>
+      <form class="hp-ask"><input id="hp-q" placeholder="Ask or tell me what to do" aria-label="Ask Hupi" autocomplete="off"><button class="btn pri">Send</button></form>
+      <p class="hp-note">Try "apply leave tomorrow" or "show my payslip". Smarter answers come with the AI update.</p>`;
+  } else {
+    body = `<div class="hp-set"><b>Choose your buddy</b><div class="hp-avs">${Object.keys(AVATARS).map(k => `<button type="button" data-hp-av="${k}" class="${k === av ? 'on' : ''}" aria-pressed="${k === av}">${draw(k, isEmp(), { held: isEmp() ? 'coffee' : 'clipboard' })}<span>${AVATARS[k]}</span></button>`).join('')}</div>
+      <p class="hp-note">Saved for the ${isEmp() ? 'employee' : 'HR'} view on this device.</p>
+      <label><input type="checkbox" data-hp-opt="roam" ${store.get('roam', 'on') === 'on' ? 'checked' : ''}> Stroll around the screen</label>
+      <label><input type="checkbox" data-hp-opt="season" ${store.get('season', 'on') === 'on' ? 'checked' : ''}> Seasonal looks (hats, sunglasses on Friday)</label>
+      <label><input type="checkbox" data-hp-opt="brief" ${store.get('brief', 'on') === 'on' ? 'checked' : ''}> Show the briefing when I open Huptle each day</label>
+      <div class="hp-actions"><button type="button" class="btn sm" data-hp-do="hide">Hide ${AVATARS[av]}</button></div></div>`;
+  }
+  panel.innerHTML = head + body;
+  panel.classList.toggle('emp', isEmp());
+  const chat = panel.querySelector('.hp-chat'); if (chat) chat.scrollTop = chat.scrollHeight;
+}
+function openPanel(t) {
+  if (off) return;
+  if (t) tab = t;
+  say.classList.remove('on'); panel.hidden = false; fig.setAttribute('aria-expanded', 'true');
+  placePanel(); render(); play('wave');
+  requestAnimationFrame(() => panel.classList.add('on'));
+  if (tab === 'chat') setTimeout(() => $('#hp-q')?.focus(), 50);
+}
+function closePanel() { if (panel.hidden) return; panel.classList.remove('on'); panel.hidden = true; fig.setAttribute('aria-expanded', 'false'); }
+fig.addEventListener('click', () => { if (dragging) return; if (panel.hidden) openPanel(); else closePanel(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { closePanel(); fig.focus(); } });
+addEventListener('hashchange', () => closePanel()); /* moving to another screen puts the panel away */
+document.addEventListener('pointerdown', e => { if (!panel.hidden && !e.target.closest('#hupi-panel, #hupi, #layer, .modal, #toasts')) closePanel(); });
+
+/* quick commands: open the right form before falling back to the scripted answers */
+const DAY = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const MODULES = { payroll: 'payroll', leave: 'leave', attendance: 'time', expense: 'expenses', expenses: 'expenses', travel: 'expenses/1', hiring: 'talent', recruit: 'talent', goals: 'performance', learning: 'learning', courses: 'learning', reports: 'analytics/standard-report-library', analytics: 'analytics', policies: 'core/3', people: 'core', directory: 'core', tickets: 'service/1', helpdesk: 'service/1', engagement: 'engage', announcements: 'engage/announcements-and-internal-communication', home: 'home' };
+function command(q) {
+  const t = q.toLowerCase();
+  const reply = msg => { (S.chat = S.chat || []).push({ me: true, t: q }, { me: false, t: msg }); render(); };
+  if (/\b(apply|take|book)\b.*\bleave\b|\bleave\b.*\b(tomorrow|today|monday|friday)\b/.test(t) && A['leave-new']) {
+    const from = /tomorrow/.test(t) ? DAY(1) : /today/.test(t) ? DAY(0) : '';
+    reply(from ? `Opening the leave form for ${dayName(from)}.` : 'Opening the leave form.'); closePanel(); A['leave-new']();
+    if (from) setTimeout(() => { for (const n of ['from_date', 'to_date']) { const el = document.querySelector(`#leaveform [name=${n}]`); if (el) { el.value = from; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } } }, 80);
+    return true;
+  }
+  if (/payslip|salary slip/.test(t) && A.payslip) { reply('Here is your payslip.'); closePanel(); A.payslip(S.me); return true; }
+  if (/clock (in|out)|punch/.test(t) && A.punch) { reply(S.clockedAt ? 'Clocking you out.' : 'Clocking you in.'); A.punch(); return true; }
+  if (/(claim|submit).*(expense|bill)|expense claim/.test(t) && A['claim-new']) { reply('Opening a new expense claim.'); closePanel(); A['claim-new'](); return true; }
+  if (/(raise|open|new).*ticket|ask hr/.test(t) && A['ticket-new']) { reply('Opening a new HR ticket.'); closePanel(); A['ticket-new'](); return true; }
+  if (/approv/.test(t) && !isEmp() && A.approvals) { reply('Here is everything waiting for you.'); closePanel(); A.approvals(); return true; }
+  if (/recogni|kudos|thank/.test(t) && A['kudos-new']) { reply('Lovely! Opening the recognition form.'); closePanel(); A['kudos-new'](); return true; }
+  if (/next holiday|holiday/.test(t)) { const n = Object.keys(S.holidays || {}).filter(d => d >= today()).sort()[0]; if (n) { reply(`Next holiday: ${S.holidays[n]} on ${dayName(n)}.`); return true; } }
+  if (/leave (days|balance)|how many leave/.test(t) && S.leaveBal) { const b = Object.entries(S.leaveBal); if (b.length) { reply('Your leave balance:\n' + b.map(([k, v]) => `${k}: ${v.total - v.used} of ${v.total}`).join('\n')); return true; } }
+  const m = t.match(/\b(?:go to|open|show)\s+(?:the\s+)?(\w+)/);
+  if (m && MODULES[m[1]]) { reply(`Taking you to ${m[1]}.`); closePanel(); goHash(MODULES[m[1]]); return true; }
+  return false;
+}
+const ask = q => { q = q.trim(); if (!q) return; if (!command(q)) { if (A.ask) A.ask(q); render(); } };
+
+panel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.classList.contains('close')) return closePanel();
+  if (b.dataset.hpTab) { tab = b.dataset.hpTab; render(); if (tab === 'chat') $('#hp-q')?.focus(); return; }
+  if (b.dataset.hpItem !== undefined) {
+    const it = brief()[+b.dataset.hpItem]; if (!it) return;
+    if (it.find && showMe(visible(it.find), it.note)) return;
+    closePanel(); if (it.run) it.run(); return;
+  }
+  if (b.dataset.hpAv) { store.set('av-' + side(), b.dataset.hpAv); pose = ''; setPose(); render(); play('jump'); return; }
+  if (b.dataset.hpDo === 'hide') { setOff(true); toast('Hupi is taking a break. Bring Hupi back from your account menu.'); return; }
+  if (b.dataset.hpDo) { const a = b.dataset.hpDo; closePanel(); if (A[a]) A[a](); return; }
+  if (b.classList.contains('chip')) ask(b.textContent);
+});
+panel.addEventListener('change', e => { const o = e.target.dataset.hpOpt; if (o) { store.set(o, e.target.checked ? 'on' : 'off'); if (o === 'season') { pose = ''; setPose(); } } });
+panel.addEventListener('submit', e => { e.preventDefault(); const i = $('#hp-q'); const q = i.value; i.value = ''; ask(q); setTimeout(() => $('#hp-q')?.focus(), 0); });
+
+/* the HAi tips elsewhere in the app open Hupi's chat instead */
+const haiBtn = () => document.getElementById('botbtn');
+A['hupi-chat'] = () => (HX.hupiOn() ? openPanel('chat') : haiBtn()?.click());
+
+/* ---------- reacting to the app ---------- */
 function update(key) {
   if (off) return;
   const emp = isEmp(), home = (key || '').startsWith('home');
-  if (pose.emp !== null && pose.emp !== emp) { say.classList.remove('on'); sayAct = null; }  /* role switched: drop the old message */
+  if (pose && pose.split('|')[1] !== String(emp)) { say.classList.remove('on'); sayAct = null; closePanel(); }
   if (emp) {
     const slip = mySlip();
-    if (slip && !once.has('slip')) { once.add('slip'); setPose('envelope'); play('jump'); speak('Your payslip is ready! 💌', () => A.payslip && A.payslip(S.me), 9000); return; }
-    const today = new Date().toISOString().slice(0, 10);
-    const trip = (S.leaves || []).find(l => l.emp === S.me && l.status === 'Approved' && l.to >= today);
-    setPose('coffee', !!trip);
-    if (trip && !once.has('leave' + trip.id)) { once.add('leave' + trip.id); speak(`Your leave from ${trip.from} is approved. Holiday mode 😎`); }
-    if (S.clockedAt && new Date().getHours() >= 18 && !once.has('late')) { once.add('late'); speak('Long day! Don\'t forget to clock out 🌙'); }
-    return;
+    if (slip && !once.has('slip')) { once.add('slip'); setPose('envelope'); play('jump'); speak('Your payslip is ready! 💌', () => A.payslip && A.payslip(S.me), 9000); }
+    else { const t = today(); setPose((S.leaves || []).some(l => l.emp === S.me && l.status === 'Approved' && l.to >= t) ? 'coffee-shades' : 'coffee'); }
+  } else setPose(pendingFor() ? 'clipboard' : 'tea');
+  render();
+  if (!home) return;
+  /* once a day: the briefing opens by itself; later visits get a short nudge */
+  const items = brief();
+  if (store.get('brief', 'on') === 'on' && store.get('seen-' + side(), '') !== today() && HX.hupiOn()) {
+    store.set('seen-' + side(), today()); setTimeout(() => openPanel('today'), reduce ? 0 : 900); return;
   }
-  const n = pending();
-  if (n) {
-    setPose('clipboard');
-    if (home && !once.has('wait' + n)) { once.add('wait' + n); speak(`${n} approval${n === 1 ? '' : 's'} waiting for you ✨`, () => A.approvals && A.approvals(), 8000); }
-  } else {
-    setPose('tea');
-    if (home && !once.has('calm')) { once.add('calm'); speak('All caught up. Time for tea ☕'); }
-  }
+  const n = items.length;
+  if (n && !once.has('nudge' + side() + n)) { once.add('nudge' + side() + n); speak(`${greet()}${first() ? ', ' + first() : ''}! ${n} thing${n === 1 ? '' : 's'} for you today ✨`, () => openPanel('today'), 8000); }
 }
 hooks.push((animate, view, key) => update(key));
 
-/* react to what just happened, from the app's own messages */
 const toasts = document.getElementById('toasts');
 if (toasts) new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => {
   if (off || !n.textContent) return;
@@ -119,11 +375,10 @@ if (toasts) new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(
   if (/^Clocked in/i.test(t)) { setPose('coffee'); play('wave'); speak('Good morning! Have a great day ☕'); }
   else if (/^Clocked out/i.test(t)) { play('wave'); speak('See you tomorrow 👋'); }
   else if (/payroll for .* is approved|salary slips approved and published/i.test(t)) { play('jump'); confetti(); speak('Payroll done! 🎉'); }
-  else if (isEmp() && /leave/i.test(t) && /approved/i.test(t)) { setPose('coffee', true); play('jump'); speak('Holiday mode 😎'); }
-  else if (/approved|hired|offer saved|resolved|paid \(|all tasks complete/i.test(t)) { play('jump'); confetti(); }
-}))).observe(toasts, {childList: true});
+  else if (isEmp() && /leave/i.test(t) && /approved/i.test(t)) { setPose('coffee-shades'); play('jump'); speak('Holiday mode 😎'); }
+  else if (/approved|hired|offer saved|resolved|paid \(|all tasks complete|recognition posted|verified/i.test(t)) { play('jump'); confetti(); }
+}))).observe(toasts, { childList: true });
 
-/* a little stroll now and then */
-setInterval(() => { if (!off && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) play('walk'); }, 40000);
-setPose('clipboard');
+setPose('clipboard'); syncChat(); place(homeX(), true);
+setTimeout(() => place(homeX(), true), 300); /* the dock settles after the first paint */
 })();

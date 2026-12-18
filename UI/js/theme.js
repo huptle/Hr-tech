@@ -45,10 +45,10 @@ function home() {
   const n = waiting().length, me = person(S.me), first = me.name.split(' ')[0], h = new Date().getHours();
   const nums = [['Leave requests', S.leaves.filter(l => l.status === 'Pending').length, 'leave:1'], ['Expense claims', S.claims.filter(c => c.status === 'Pending').length, 'expenses:0'],
     ['Open tickets', S.tickets.filter(t => t.status !== 'Resolved').length, 'service:1'], ['People', (S.staff || S.people).length /* NUI-11: live headcount */, 'core:0']];
-  return `<section class="hello">
+  return `<section class="hello${HX.hupiOn && HX.hupiOn() ? ' compact' : ''}">
     <div class="seg"><span>Home for</span>${[['team','My team'],['me','Me']].map(([k,l]) => `<button class="${view===k?'on':''}" data-act="home-view" data-arg="${k}" aria-pressed="${view===k}">${l}</button>`).join('')}</div>
-    <h1>Good ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}, ${esc(first)}.<em>${n ? n : 'No'} thing${n === 1 ? '' : 's'}${av(me.name)}waiting.</em></h1>
-    <p>Approve requests, run payroll and look after your people, without hunting through menus.</p>
+    ${HX.hupiOn && HX.hupiOn() ? '' /* NUI-25: with Hupi on, the greeting and suggestions live in Hupi's briefing */ : `<h1>Good ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}, ${esc(first)}.<em>${n ? n : 'No'} thing${n === 1 ? '' : 's'}${av(me.name)}waiting.</em></h1>
+    <p>Approve requests, run payroll and look after your people, without hunting through menus.</p>`}
     <div class="cta"><button class="btn go" data-act="punch"><b>→</b>${S.clockedAt ? 'Clock out' : 'Clock in'}<span class="mono-time js-timer">${HX.home.elapsed()}</span></button>${btn('Apply for leave','leave-new')}</div>
   </section>
   <div class="wrap"><div class="bento">${view === 'team' ? teamCells() : myCells()}${view === 'team' && n % 3 ? Array(3 - n % 3).fill('<div class="cell"></div>').join('') : ''}</div></div>
