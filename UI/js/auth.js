@@ -29,6 +29,7 @@ if (window.HX) {
     shield: 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z',
     moon: 'M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z',
     out: 'M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 8l4 4-4 4M20 12H9',
+    smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M8.500 14a4 4 0 0 0 7 0M9 9.500h.01M15 9.500h.01', /* NUI-17 */
   };
   const menu = () => document.getElementById('acct');
   const close = () => { menu()?.remove(); document.querySelector('.avbtn')?.setAttribute('aria-expanded', 'false'); };
@@ -45,6 +46,7 @@ if (window.HX) {
       ${item('user', 'My profile', 'profile', S.me)}
       ${S.viewRole === 'Admin' ? item('shield', 'Security and audit log', 'go', 'platform:3') : ''}
       ${item('shield', 'Change password', 'pw-change')}<!-- NUI-3 -->
+      ${HX.hupiOn ? item('smile', HX.hupiOn() ? 'Hide Hupi' : 'Show Hupi', 'hupi-toggle') : ''}<!-- NUI-17 -->
       <div class="sep"></div>
       ${item('out', 'Sign out', 'signout')}`;
     document.body.appendChild(el);

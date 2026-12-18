@@ -1,0 +1,29 @@
+/* NUI-17: Hupi, the Huptle mascot. Stands just left of the HAi button, clear of the dock and of the toasts (bottom-left) */
+#hupi{position:fixed;right:156px;bottom:14px;z-index:40;display:flex;align-items:flex-end;gap:6px;pointer-events:none}
+#hupi[hidden]{display:none}
+#hupi .fig{pointer-events:auto;width:70px;height:78px;padding:0;border:0;background:none;cursor:pointer;position:relative}
+#hupi .fig svg{width:100%;height:100%;display:block;overflow:visible}
+#hupi .x{pointer-events:auto;position:absolute;left:-6px;top:-4px;width:20px;height:20px;border-radius:50%;border:0;background:var(--panel,#fff);color:var(--ink-2,#555);box-shadow:0 2px 8px rgba(20,30,60,.18);font-size:13px;line-height:20px;opacity:0;transition:opacity .2s;cursor:pointer}
+#hupi:hover .x,#hupi .x:focus-visible{opacity:1}
+#hupi .say{pointer-events:none;position:absolute;right:46px;bottom:70px;max-width:250px;width:max-content;background:#324975;color:#fff;font-size:13px;line-height:1.4;padding:9px 12px;border-radius:14px 14px 3px 14px;box-shadow:0 8px 24px rgba(20,30,60,.22);opacity:0;transform:translateY(6px) scale(.96);transform-origin:100% 100%;transition:opacity .2s,transform .2s}
+#hupi .say.on{opacity:1;transform:none;pointer-events:auto}
+#hupi .say.go{cursor:pointer}
+#hupi .say.go::after{content:" →";opacity:.8}
+#hupi.emp .say{background:#2f7a5d}
+[data-theme=dark] #hupi .say{box-shadow:0 8px 24px rgba(0,0,0,.45)}
+/* motion */
+#hupi .body{transform-origin:95px 200px;animation:hupi-bob 2.6s ease-in-out infinite}
+#hupi .eyes{transform-origin:95px 80px;animation:hupi-blink 4.5s infinite}
+#hupi .arm{transform-origin:52px 108px}
+#hupi.wave .arm{animation:hupi-wave .5s ease-in-out 3}
+#hupi.jump .body{animation:hupi-jump .7s ease-out 2}
+#hupi.walk .fig{animation:hupi-walk 3.2s ease-in-out}
+@keyframes hupi-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes hupi-blink{0%,93%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes hupi-wave{0%,100%{transform:rotate(0)}50%{transform:rotate(-28deg)}}
+@keyframes hupi-jump{0%,100%{transform:translateY(0)}35%{transform:translateY(-26px) scale(1.04,.96)}60%{transform:translateY(0) scale(.96,1.04)}}
+@keyframes hupi-walk{0%,100%{transform:translateX(0)}25%{transform:translateX(-22px) rotate(-3deg)}50%{transform:translateX(-30px)}75%{transform:translateX(-8px) rotate(3deg)}}
+#hupi .bit{position:absolute;left:30px;bottom:60px;width:7px;height:7px;border-radius:2px;animation:hupi-bit 1.1s ease-out forwards}
+@keyframes hupi-bit{to{transform:translate(var(--dx),var(--dy)) rotate(260deg);opacity:0}}
+@media (prefers-reduced-motion: reduce){#hupi *,#hupi .fig{animation:none!important;transition:none!important}}
+@media (max-width:960px){#hupi{display:none}}
