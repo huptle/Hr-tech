@@ -12,8 +12,8 @@ export class DevelopError extends Error {
 type Me = Pick<CurrentUser, "id" | "name" | "company" | "isAdmin">;
 
 /* Field rules per kind: s = short text, t = long text, d = date (YYYY-MM-DD), b = yes/no,
-   l = list of { t, done } items, c = list of successor candidates, p = list of step names. */
-type Rule = "s" | "t" | "d" | "b" | "l" | "c" | "p";
+   l = list of { t, done } items, c = list of successor candidates, p = list of step names, n = number (0 or more). */
+type Rule = "s" | "t" | "d" | "b" | "l" | "c" | "p" | "n";
 type Spec = { fields: Record<string, Rule>; required: string[]; statuses: string[]; emp: boolean; shared: boolean; onePerEmp?: boolean };
 export const KINDS: Record<string, Spec> = {
   feedback: { fields: { text: "t", private: "b" }, required: ["text"], statuses: ["Shared"], emp: true, shared: false },
@@ -25,6 +25,10 @@ export const KINDS: Record<string, Spec> = {
   career: { fields: { name: "s", steps: "p" }, required: ["name", "steps"], statuses: [""], emp: false, shared: true },
   devplan: { fields: { path: "s", target: "s", actions: "l" }, required: ["target"], statuses: [""], emp: true, shared: true, onePerEmp: true },
   cert: { fields: { name: "s", issuer: "s", issued: "d", expires: "d", ref: "s" }, required: ["name"], statuses: [""], emp: true, shared: true },
+  // NUI-21: saved custom reports (a ready-made report narrowed to some columns and one filter)
+  report: { fields: { name: "s", dataset: "s", fields: "p", filterField: "s", filterValue: "s" }, required: ["name", "dataset", "fields"], statuses: [""], emp: false, shared: false },
+  // NUI-23: travel ticket entitlement by designation (an empty designation list is the default for everyone else)
+  ticketrule: { fields: { name: "s", designations: "p", air: "s", train: "s", bus: "s", maxFare: "n", tripsPerYear: "n" }, required: ["name"], statuses: [""], emp: false, shared: false },
   need: { fields: { gap: "s", source: "s", course: "s", courseId: "s", proof: "t" }, required: ["gap"], statuses: ["Identified", "Nominated", "Trained", "Verified"], emp: true, shared: true },
 };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -43,6 +47,7 @@ function clean(kind: string, raw: unknown): Record<string, unknown> {
     else if (rule === "b") out[k] = v === true;
     else if (rule === "d") { const d = str(v, 10); if (d && !DATE.test(d)) throw new DevelopError("Choose a valid date."); out[k] = d; }
     else if (rule === "l") out[k] = (Array.isArray(v) ? v : []).slice(0, 30).map((x) => ({ t: str((x as Record<string, unknown>)?.t, 200), done: (x as Record<string, unknown>)?.done === true })).filter((x) => x.t);
+    else if (rule === "n") { const n = Number(v); out[k] = Number.isFinite(n) && n > 0 ? Math.min(Math.round(n * 100) / 100, 1e9) : 0; }
     else if (rule === "p") out[k] = (Array.isArray(v) ? v : []).slice(0, 12).map((x) => str(x, 80)).filter(Boolean);
     else if (rule === "c") out[k] = (Array.isArray(v) ? v : []).slice(0, 10).map((x) => {
       const c = (x || {}) as Record<string, unknown>;

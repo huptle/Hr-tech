@@ -49,7 +49,7 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 15000):
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   headers.set("Authorization", authHeader());
-  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json"); // NUI-23: uploads set their own
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -134,4 +134,15 @@ export async function getFile(path: string): Promise<{ body: ArrayBuffer; type: 
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** NUI-23: attach a file to a document (kept private in the HR backend). Returns the stored file's URL. */
+export async function uploadFile(doctype: string, docname: string, file: { name: string; type: string; data: Buffer }): Promise<string> {
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(file.data)], { type: file.type }), file.name);
+  form.append("doctype", doctype);
+  form.append("docname", docname);
+  form.append("is_private", "1");
+  const json = await call<{ message?: { file_url?: string } }>("/api/method/upload_file", { method: "POST", body: form }, 60000);
+  return json.message?.file_url || "";
 }

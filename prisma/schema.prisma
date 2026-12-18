@@ -381,3 +381,23 @@ model HrTalentRecord {
 
   @@index([company, kind])
 }
+
+// NUI-22: pre-boarding links for new joiners. The joiner's answers go straight to their Frappe HR employee
+// record; only the link state and which sections were filled are kept here.
+model HrPreboard {
+  id            String    @id @default(cuid())
+  company       String
+  emp           String
+  empName       String    @default("")
+  email         String    @default("")
+  tokenHash     String    @unique
+  expiresAt     DateTime
+  submittedAt   DateTime?
+  revokedAt     DateTime?
+  filled        String    @default("")
+  createdById   String
+  createdByName String    @default("")
+  createdAt     DateTime  @default(now())
+
+  @@index([company, emp])
+}

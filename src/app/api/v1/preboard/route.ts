@@ -1,0 +1,43 @@
+// NUI-22: pre-boarding links (HR side). GET lists them; POST {action: "send" | "cancel", ...}.
+import { NextRequest, NextResponse } from "next/server";
+import { apiError, apiUser } from "@/lib/api-user";
+import { PreboardError, cancelPreboard, createPreboard, listPreboards } from "@/lib/preboard";
+import { originOf } from "../invites/_shared";
+
+export const dynamic = "force-dynamic";
+const text = (v: unknown, max = 160) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const fail = (err: unknown) => {
+  if (err instanceof PreboardError) return apiError(err.message, err.status);
+  console.error("[api/v1/preboard]", err);
+  return apiError("Something went wrong.", 500);
+};
+
+export async function GET() {
+  const user = await apiUser();
+  if (user instanceof NextResponse) return user;
+  try {
+    return NextResponse.json({ links: await listPreboards(user) });
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const user = await apiUser();
+  if (user instanceof NextResponse) return user;
+  const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  try {
+    if (b.action === "send") {
+      if (!text(b.emp, 40)) return apiError("Choose the new joiner.");
+      return NextResponse.json(await createPreboard(user, { emp: text(b.emp, 40), email: text(b.email) }, originOf(req)), { status: 201 });
+    }
+    if (b.action === "cancel") {
+      if (!text(b.id, 40)) return apiError("Choose the link.");
+      await cancelPreboard(user, text(b.id, 40));
+      return NextResponse.json({ ok: true });
+    }
+    return apiError("Unknown action.");
+  } catch (err) {
+    return fail(err);
+  }
+}

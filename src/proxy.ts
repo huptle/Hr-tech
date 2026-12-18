@@ -22,6 +22,8 @@ const SESSION_OPTIONAL_PATHS = new Set([
   "/api/v1/auth/signup", // NUI-14: create an account with the team access code
   "/hrms-app/invite.html", // NUI-15: personal invite page and its endpoint
   "/api/v1/invites/accept",
+  "/hrms-app/preboard.html", // NUI-22: new joiner pre-boarding page and its endpoint
+  "/api/v1/preboard/form",
 ]);
 
 function getSecret(): Uint8Array | null {

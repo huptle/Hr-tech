@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Before day one · Huptle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/login.css">
+<style>/* NUI-22: pre-boarding form */
+.inp textarea,.inp select{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;padding:12px 14px;outline:none;font:inherit}
+.inp select{height:50px;padding:0 12px}.inp textarea{min-height:76px;resize:vertical}
+.inp textarea:focus,.inp select:focus{border-color:var(--b600);box-shadow:0 0 0 4px var(--hi-soft)}
+.panel{max-width:620px}fieldset{border:0;padding:0;margin:0 0 8px}legend{font-weight:600;margin:14px 0 8px;font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:560px){.two{grid-template-columns:1fr}}
+.note{color:var(--ink-3);font-size:13px;margin:-6px 0 12px}.done{display:none}.done.on{display:block}
+</style>
+<script>
+try { document.documentElement.dataset.theme = localStorage.getItem('huptle-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {}
+</script>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="login.html" aria-label="Huptle">
+      <svg viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="3" fill="#fff"/><path fill="#3d507b" d="M8 6h4.500v7h5V6H22v18h-4.500v-7.500h-5V24H8z"/></svg><span>uptle</span>
+    </a>
+    <div class="pitch">
+      <span class="eyebrow">People platform</span>
+      <h1>Everything HR does.<br><span>One calm place.</span></h1>
+      <p>Approve requests, run payroll and look after your people without hunting through menus.</p>
+      <ul class="ticks">
+        <li><i><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 6.500l2.500 2.500 4.500-5.500"/></svg></i>Leave, payroll, hiring and learning in one portal</li>
+        <li><i><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 6.500l2.500 2.500 4.500-5.500"/></svg></i>Role-based views for admins, HR, managers and employees</li>
+        <li><i><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 6.500l2.500 2.500 4.500-5.500"/></svg></i>HAi, your Huptle AI assistant, always on hand</li>
+      </ul>
+    </div>
+    <small>© Huptle · Demo build</small>
+  </aside>
+    <main class="main">
+    <div class="top"><button class="theme" id="theme" type="button" aria-label="Switch theme"></button></div>
+    <div class="center"><section class="panel">
+      <div class="brand" aria-hidden="true"><svg viewBox="0 0 30 30"><rect width="30" height="30" rx="3" fill="#324975"/><path fill="#fff" d="M8 6h4.500v7h5V6H22v18h-4.500v-7.500h-5V24H8z"/></svg><span>uptle</span></div>
+      <h2 id="title">Before day one.</h2><!-- NUI-22: new joiner pre-boarding -->
+      <p class="sub" id="sub">Checking your link…</p>
+      <form id="pre-form" novalidate hidden autocomplete="on">
+        <fieldset><legend>Contact</legend><div class="two">
+          <div class="field"><label for="personal_email">Personal email</label><div class="inp"><input id="personal_email" name="personal_email" type="email" autocomplete="email" maxlength="160"></div></div>
+          <div class="field"><label for="cell_number">Mobile number</label><div class="inp"><input id="cell_number" name="cell_number" type="tel" autocomplete="tel" maxlength="20"></div></div></div></fieldset>
+        <fieldset><legend>Address</legend>
+          <div class="field"><label for="current_address">Current address</label><div class="inp"><textarea id="current_address" name="current_address" maxlength="500" autocomplete="street-address"></textarea></div></div>
+          <div class="field"><label for="permanent_address">Permanent address <label style="font-weight:400"><input type="checkbox" id="same"> same as current</label></label><div class="inp"><textarea id="permanent_address" name="permanent_address" maxlength="500"></textarea></div></div></fieldset>
+        <fieldset><legend>Emergency contact</legend><div class="two">
+          <div class="field"><label for="person_to_be_contacted">Name</label><div class="inp"><input id="person_to_be_contacted" name="person_to_be_contacted" maxlength="140"></div></div>
+          <div class="field"><label for="relation">Relation</label><div class="inp"><input id="relation" name="relation" maxlength="60" placeholder="For example: Mother"></div></div>
+          <div class="field"><label for="emergency_phone_number">Phone</label><div class="inp"><input id="emergency_phone_number" name="emergency_phone_number" type="tel" maxlength="20"></div></div>
+          <div class="field"><label for="blood_group">Your blood group</label><div class="inp"><select id="blood_group" name="blood_group"><option value="">—</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div></div></div></fieldset>
+        <fieldset><legend>Bank account for salary</legend><p class="note">Only HR and payroll can see these details.</p><div class="two">
+          <div class="field"><label for="bank_name">Bank name</label><div class="inp"><input id="bank_name" name="bank_name" maxlength="140"></div></div>
+          <div class="field"><label for="ifsc_code">IFSC code</label><div class="inp"><input id="ifsc_code" name="ifsc_code" maxlength="11" autocapitalize="characters" spellcheck="false"></div></div>
+          <div class="field"><label for="bank_ac_no">Account number</label><div class="inp"><input id="bank_ac_no" name="bank_ac_no" inputmode="numeric" maxlength="30" autocomplete="off" spellcheck="false"></div></div>
+          <div class="field"><label for="bank_ac_no_confirm">Account number again</label><div class="inp"><input id="bank_ac_no_confirm" name="bank_ac_no_confirm" inputmode="numeric" maxlength="30" autocomplete="off" spellcheck="false"></div></div>
+          <div class="field"><label for="pan_number">PAN</label><div class="inp"><input id="pan_number" name="pan_number" maxlength="10" autocapitalize="characters" spellcheck="false" placeholder="ABCDE1234F"></div></div></div></fieldset>
+        <p class="note">Leave a section empty if you prefer to share it on your first day. Please bring your ID, address proof and education certificates on day one.</p>
+        <div class="err" id="err" role="alert"></div>
+        <button class="go" id="go" type="submit"><span>Send my details</span></button>
+      </form>
+      <div class="done" id="done"><p>Thank you! Your details are with HR. See you on your first day.</p></div>
+    </section></div>
+  </main>
+</div>
+<script src="js/preboard.js"></script>
+</body>
+</html>

@@ -42,3 +42,26 @@ Huptle`;
 <p style="color:#555;font-size:13px">If you did not expect this email, you can ignore it.</p></div>`;
   await transport().sendMail({ from, to: input.to, subject: "You're invited to Huptle", text, html });
 }
+
+/** NUI-22: pre-boarding link for a new joiner. */
+export async function sendPreboardEmail(input: { to: string; name: string; company: string; joining: string; link: string; sender: string; expires: Date }) {
+  const from = process.env.MAIL_FROM?.trim() || `Huptle <${process.env.SMTP_USER!.trim()}>`;
+  const until = input.expires.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const hello = input.name ? `Hi ${input.name},` : "Hi,";
+  const joining = input.joining ? ` before you join on ${input.joining}` : "";
+  const text = `${hello}
+
+Welcome to ${input.company}! Please share a few details${joining}: contact numbers, address, emergency contact and bank details for salary.
+
+Open this link (it works once and expires on ${until}):
+${input.link}
+
+${input.sender}`;
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:560px">
+<p>${esc(hello)}</p>
+<p>Welcome to <b>${esc(input.company)}</b>! Please share a few details${esc(joining)}: contact numbers, address, emergency contact and bank details for salary.</p>
+<p><a href="${esc(input.link)}" style="display:inline-block;background:#324975;color:#fff;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:600">Fill in my details</a></p>
+<p style="color:#555;font-size:13px">The link works once and expires on ${esc(until)}. If the button does not work, copy this address into your browser:<br>${esc(input.link)}</p>
+<p>${esc(input.sender)}</p></div>`;
+  await transport().sendMail({ from, to: input.to, subject: `Welcome to ${input.company} · a few details before day one`, text, html });
+}
