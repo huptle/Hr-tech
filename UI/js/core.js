@@ -1,4 +1,3 @@
-/* eslint-disable -- static prototype scripts, not part of the Next.js app */
 /* App framework: state, routing, event delegation, overlays, charts. */
 window.HX = (() => {
   const KEY = 'huptle-hrms-v1';

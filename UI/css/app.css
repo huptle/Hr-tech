@@ -146,6 +146,10 @@ label.row{cursor:pointer}
 .step.now i{border-color:var(--brand-700);color:var(--brand-800);box-shadow:0 0 0 4px var(--brand-100)}
 .step.now,.step.ok{color:var(--ink)}
 
+.tree ul{list-style:none;padding-left:26px;border-left:1px solid var(--line);margin-left:16px}
+.tree li{margin:6px 0}
+.tree .node{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff}
+.tree .tog{width:22px;height:22px;border-radius:6px;background:var(--brand-50);font-weight:700}
 
 .matrix td,.matrix th{text-align:center}.matrix td:first-child,.matrix th:first-child{text-align:left}
 .lvl{width:30px;height:30px;border-radius:7px;font-weight:700;font-size:12px}

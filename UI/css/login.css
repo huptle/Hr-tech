@@ -99,3 +99,7 @@ label{display:block;font:500 11px var(--mono);text-transform:uppercase;letter-sp
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01ms!important}}
 :root[data-theme=dark] .go{background:var(--b600)}:root[data-theme=dark] .go:hover{background:var(--b500)}
 :root[data-theme=dark] .mail{color:#eef0f6;border-color:var(--b300)}:root[data-theme=dark] .mail:hover{background:var(--b700)}
+
+/* enterprise polish: tighter corners */
+.panel{border-radius:12px}
+.sso,.mail,.go,.inp,.inp input,.demo,.theme{border-radius:7px}

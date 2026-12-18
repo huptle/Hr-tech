@@ -19,7 +19,7 @@ const GATED_ACTIONS = {
   admin:['integ','perm','ai','reset'],
 };
 const GATED_SCREENS = { /* module: permission for every tab, or per tab index */
-  platform:'admin', analytics:'view', payroll:{0:'payroll',1:'salary',2:'payroll'}, comp:{0:'salary'}, core:{0:'view',2:'salary'}, talent:'view', transitions:'view',
+  platform:'admin', analytics:'view', payroll:{0:'payroll',2:'payroll'}, comp:{0:'salary'}, core:{0:'view',2:'salary'}, talent:'view', transitions:'view',
   leave:{1:'approve'}, expenses:{0:'approve'}, performance:{1:'edit'}, careers:{0:'edit',1:'edit'},
 };
 
@@ -45,7 +45,7 @@ const DESCRIBE = {
   shift: a => `Changed shift for ${person(a.split(':')[0]).name}`,
 };
 for (const [name, describe] of Object.entries(DESCRIBE)) {
-  const original = A[name];
+  const original = A[name]; if (!original) continue;
   A[name] = (...args) => { const what = describe(...args); original(...args); log(what); if (name === 'leave-set' || name === 'claim-set') refresh(); };
 }
 
@@ -124,6 +124,9 @@ A.profile = id => {
     document.querySelectorAll('.drawer [data-act=payslip],.drawer [data-act=letter-for]').forEach(b => b.remove());
   }
 };
+/* Payslips: people without salary access still see their own payslip, and only theirs */
+{ const tab = modules.find(m => m.id === 'payroll').tabs[1], full = tab[1];
+  tab[1] = () => { if (can('salary')) return full(); const all = S.people; S.people = all.filter(p => p.id === S.me); try { return full(); } finally { S.people = all; } }; }
 const need = (id, tab) => typeof GATED_SCREENS[id] === 'object' ? GATED_SCREENS[id][tab] : GATED_SCREENS[id];
 const restricted = () => card('Access restricted', `<p class="muted">The <b>${esc(S.viewRole)}</b> role cannot open this screen. An administrator can change this under Platform, Roles and access.</p>`);
 modules.forEach(m => {
@@ -210,5 +213,27 @@ hooks.push((animate, view) => {
     const a = S.announcements[+row.dataset.ann]; if (!a) return;
     row.lastElementChild.insertAdjacentHTML('beforebegin', (a.emailed ? pill(`Emailed to ${a.emailed}`, 'good') : '') + btn(a.emailed ? 'Email again' : 'Email everyone', 'ann-email', row.dataset.ann, 'sm pri'));
   });
+});
+/* ---------- make each role's screens read properly ---------- */
+const ACTION_PERM = {}; for (const [perm, names] of Object.entries(GATED_ACTIONS)) names.forEach(n => ACTION_PERM[n] = perm);
+let lastRole = null, lastModule = null;
+const allowedTab = (m, i) => !need(m.id, i) || can(need(m.id, i));
+hooks.push((animate, view, key) => {
+  const route = location.hash.slice(2).split('/')[0] || 'home', m = modules.find(x => x.id === route), id = route, home = route === 'home';
+  const roleChanged = lastRole !== S.viewRole, entered = lastModule !== id;
+  lastRole = S.viewRole; lastModule = id;
+  /* arriving on a module (or switching role) while on a screen the role cannot open: land on the first one it can */
+  if (m && (entered || roleChanged)) {
+    const cur = +HX.ui.tab[m.id] || 0;
+    if (!allowedTab(m, cur)) { const ok = m.tabs.findIndex((t, i) => allowedTab(m, i)); if (ok >= 0) { HX.ui.tab[m.id] = ok; return refresh(false); } }
+  }
+  /* header buttons the role is not allowed to use are removed, not left to fail on click */
+  view.querySelectorAll('.head .actions [data-act]').forEach(b => { const perm = ACTION_PERM[b.dataset.act]; if (perm && !can(perm)) b.remove(); });
+  if (m && !allowedTab(m, +HX.ui.tab[m.id] || 0)) view.querySelectorAll('.head .actions').forEach(a => a.replaceChildren());
+  if (home) {
+    /* a role with no approvals opens Home on its own items, and company-wide numbers need view access */
+    if (roleChanged) { const want = can('approve') ? 'team' : 'me'; if (!view.querySelector(`[data-act=home-view][data-arg=${want}].on`)) return A['home-view'](want); }
+    if (!can('view')) view.querySelectorAll('.band').forEach(b => b.remove());
+  }
 });
 })();
