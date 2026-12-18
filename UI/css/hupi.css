@@ -1,12 +1,13 @@
 /* NUI-17 / NUI-25: Hupi on the bottom edge, its speech bubble and its panel (briefing, chat, settings) */
-#hupi{position:fixed;left:calc(100% - 110px);bottom:10px;z-index:45;width:70px;height:80px;pointer-events:none}
+#hupi{position:fixed;left:calc(100% - 110px);top:calc(100% - 90px);z-index:45;width:70px;height:80px;pointer-events:none}
 #hupi[hidden]{display:none}
 #hupi .fig{pointer-events:auto;width:70px;height:80px;padding:0;border:0;background:none;cursor:pointer;position:relative;touch-action:none;transition:transform .2s}
 #hupi .fig:focus-visible{outline:3px solid var(--hi,#7fb3ff);outline-offset:4px;border-radius:16px}
 #hupi.drag .fig{cursor:grabbing;transform:scale(1.06) rotate(-3deg)}
 #hupi .fig svg{width:100%;height:100%;display:block;overflow:visible}
 #hupi.left .fig svg{transform:scaleX(-1)}
-#hupi .x{pointer-events:auto;position:absolute;left:-8px;top:-6px;width:20px;height:20px;border-radius:50%;border:0;background:var(--panel,#fff);color:var(--ink-2,#555);box-shadow:0 2px 8px rgba(20,30,60,.18);font-size:13px;line-height:20px;opacity:0;transition:opacity .2s;cursor:pointer}
+#hupi.left .fig svg text{display:none}
+#hupi .x{pointer-events:auto;position:absolute;left:-8px;top:-6px;width:20px;height:20px;border-radius:50%;border:0;background:var(--surface,#fff);color:var(--ink-2,#555);box-shadow:0 2px 8px rgba(20,30,60,.18);font-size:13px;line-height:20px;opacity:0;transition:opacity .2s;cursor:pointer}
 #hupi:hover .x,#hupi .x:focus-visible{opacity:1}
 #hupi .say{pointer-events:none;position:absolute;right:30px;bottom:78px;max-width:260px;width:max-content;background:#324975;color:#fff;font-size:13px;line-height:1.4;padding:9px 12px;border-radius:14px 14px 3px 14px;box-shadow:0 8px 24px rgba(20,30,60,.22);opacity:0;transform:translateY(6px) scale(.96);transform-origin:100% 100%;transition:opacity .2s,transform .2s;white-space:pre-line}
 #hupi .say.on{opacity:1;transform:none;pointer-events:auto}
@@ -44,7 +45,7 @@
 .hupi-ping{position:relative;animation:hupi-ping 1s ease-out 3;border-radius:12px}
 @keyframes hupi-ping{0%{box-shadow:0 0 0 0 rgba(127,179,255,.75)}100%{box-shadow:0 0 0 16px rgba(127,179,255,0)}}
 /* panel */
-#hupi-panel{position:fixed;bottom:100px;z-index:46;max-height:min(560px,calc(100vh - 140px));display:flex;flex-direction:column;background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--line,#e3e7ef);border-radius:20px;box-shadow:0 22px 60px rgba(20,30,60,.25);overflow:hidden;opacity:0;transform:translateY(10px) scale(.97);transform-origin:50% 100%;transition:opacity .18s,transform .18s}
+#hupi-panel{position:fixed;bottom:100px;z-index:46;max-height:min(560px,calc(100vh - 140px));display:flex;flex-direction:column;background:var(--surface,#fff);color:var(--ink,#111);border:1px solid var(--line,#e3e7ef);border-radius:20px;box-shadow:0 22px 60px rgba(20,30,60,.25);overflow:hidden;opacity:0;transform:translateY(10px) scale(.97);transform-origin:50% 100%;transition:opacity .18s,transform .18s}
 #hupi-panel.on{opacity:1;transform:none}
 #hupi-panel[hidden]{display:none}
 #hupi-panel header{display:flex;align-items:center;gap:10px;padding:12px 12px 10px;background:linear-gradient(135deg,#324975,#4a66a0);color:#fff}
@@ -58,8 +59,8 @@
 #hupi-panel header button:focus-visible{outline:2px solid #fff;outline-offset:1px}
 #hupi-panel .hp-hello{padding:14px 16px 6px}#hupi-panel .hp-hello h3{font-size:20px;letter-spacing:-.02em;margin:0}#hupi-panel .hp-hello p{color:var(--ink-3,#667);font-size:13px;margin:4px 0 0}
 #hupi-panel .hp-list{overflow:auto;padding:6px 10px;display:flex;flex-direction:column;gap:4px}
-#hupi-panel .hp-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line,#e3e7ef);background:var(--card,#fff);color:inherit;font:inherit;font-size:14px;padding:10px 12px;border-radius:12px;cursor:pointer;transition:transform .12s,border-color .12s}
-#hupi-panel .hp-item:hover{transform:translateX(3px);border-color:var(--b600,#4a66a0)}
+#hupi-panel .hp-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line,#e3e7ef);background:var(--raised,#fff);color:inherit;font:inherit;font-size:14px;padding:10px 12px;border-radius:12px;cursor:pointer;transition:transform .12s,border-color .12s}
+#hupi-panel .hp-item:hover{transform:translateX(3px);border-color:var(--brand-600,#4a66a0)}
 #hupi-panel .hp-item .ic{font-size:18px;width:24px;text-align:center}#hupi-panel .hp-item .tx{flex:1}#hupi-panel .hp-item .go{opacity:.5}
 #hupi-panel .hp-empty{padding:18px 6px;color:var(--ink-3,#667);text-align:center}
 #hupi-panel .hp-actions{display:flex;gap:6px;flex-wrap:wrap;padding:10px 12px 14px}
@@ -67,11 +68,11 @@
 #hupi-panel .hp-chat .msg{max-width:85%;padding:8px 11px;border-radius:12px 12px 12px 3px;background:var(--tint,#eef2f8);font-size:14px;white-space:pre-line}
 #hupi-panel .hp-chat .msg.me{align-self:flex-end;background:#324975;color:#fff;border-radius:12px 12px 3px 12px}#hupi-panel.emp .hp-chat .msg.me{background:#2f7a5d}
 #hupi-panel .hp-chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 8px}
-#hupi-panel .hp-ask{display:flex;gap:6px;padding:0 12px 6px}#hupi-panel .hp-ask input{flex:1;min-width:0;height:38px;border:1px solid var(--line,#e3e7ef);border-radius:10px;padding:0 10px;background:var(--card,#fff);color:inherit;font:inherit}
+#hupi-panel .hp-ask{display:flex;gap:6px;padding:0 12px 6px}#hupi-panel .hp-ask input{flex:1;min-width:0;height:38px;border:1px solid var(--line,#e3e7ef);border-radius:10px;padding:0 10px;background:var(--raised,#fff);color:inherit;font:inherit}
 #hupi-panel .hp-note{font-size:12px;color:var(--ink-3,#667);padding:0 14px 12px;margin:0}
 #hupi-panel .hp-set{padding:14px 14px 4px;display:flex;flex-direction:column;gap:8px;font-size:14px}
 #hupi-panel .hp-avs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#hupi-panel .hp-avs button{border:2px solid var(--line,#e3e7ef);background:var(--card,#fff);border-radius:14px;padding:8px 4px 6px;cursor:pointer;color:inherit;font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .12s}
+#hupi-panel .hp-avs button{border:2px solid var(--line,#e3e7ef);background:var(--raised,#fff);border-radius:14px;padding:8px 4px 6px;cursor:pointer;color:inherit;font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .12s}
 #hupi-panel .hp-avs button:hover{transform:translateY(-2px)}#hupi-panel .hp-avs button.on{border-color:#4a66a0;box-shadow:0 0 0 3px rgba(74,102,160,.18)}
 #hupi-panel .hp-avs svg{width:58px;height:64px}
 #hupi-panel .hp-set label{display:flex;gap:8px;align-items:center}
@@ -81,3 +82,51 @@ body.hupi-chat #botbtn,body.hupi-chat #bot,body.hupi-chat #haitip{display:none!i
 @media (max-width:960px){#hupi,#hupi-panel{display:none!important}}
 @media print{#hupi,#hupi-panel{display:none!important}}
 .hello.compact{padding-bottom:22px}.hello.compact .cta{margin-top:18px} /* NUI-25: Home greeting moved into Hupi */
+
+/* NUI-27: poses, expressions, zoomies, sitting on cards, bubble sides */
+#hupi.east .say{right:auto;left:30px;border-radius:14px 14px 14px 3px;transform-origin:0 100%}
+#hupi.low .say{bottom:auto;top:84px}
+#hupi .pose{transition:transform .3s}
+#hupi.sit .pose{transform:translateY(8px)}
+#hupi.sit .body{animation:hupi-breathe 3.4s ease-in-out infinite}
+#hupi .leg{transform-box:fill-box;transform-origin:50% 0}
+#hupi.swing .leg.l{animation:hupi-swing 1.6s ease-in-out infinite}
+#hupi.swing .leg.r{animation:hupi-swing 1.6s ease-in-out infinite .8s}
+#hupi.running .body{animation:hupi-step .22s ease-in-out infinite}
+#hupi.running .leg.l{animation:hupi-leg .22s ease-in-out infinite}
+#hupi.running .leg.r{animation:hupi-leg .22s ease-in-out infinite reverse}
+#hupi.running .fig svg{filter:drop-shadow(-6px 0 0 rgba(127,179,255,.25))}
+#hupi.left.running .fig svg{filter:drop-shadow(6px 0 0 rgba(127,179,255,.25))}
+#hupi.hopping .body{animation:hupi-tuck .5s ease-in-out infinite}
+#hupi.drag .body{animation:hupi-dangle 1s ease-in-out infinite}
+#hupi .steam{animation:hupi-steam 2.2s ease-in-out infinite}
+#hupi .think circle{animation:hupi-pop 1.6s ease-in-out infinite}
+#hupi .think circle:nth-child(2){animation-delay:.2s}#hupi .think circle:nth-child(3){animation-delay:.4s}
+#hupi .hp-float{animation:hupi-float 2s ease-in-out infinite}
+#hupi .dust{position:absolute;bottom:2px;left:28px;width:14px;height:8px;border-radius:50%;background:rgba(150,160,185,.45);animation:hupi-dust .6s ease-out forwards}
+#hupi.left .dust{left:auto;right:20px}
+@keyframes hupi-breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.02,.98) translateY(2px)}}
+@keyframes hupi-swing{0%,100%{transform:rotate(18deg)}50%{transform:rotate(-14deg)}}
+@keyframes hupi-tuck{0%,100%{transform:scale(1,1)}50%{transform:scale(.94,1.06) translateY(-4px)}}
+@keyframes hupi-dangle{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes hupi-steam{0%,100%{opacity:.3;transform:translateY(2px)}50%{opacity:1;transform:translateY(-3px)}}
+@keyframes hupi-pop{0%,100%{opacity:.4}50%{opacity:1}}
+@keyframes hupi-float{0%,100%{transform:translateY(0);opacity:.7}50%{transform:translateY(-8px);opacity:1}}
+@keyframes hupi-dust{from{transform:scale(.6);opacity:.8}to{transform:translate(-18px,-6px) scale(1.6);opacity:0}}
+.hupi-seat{outline:2px dashed rgba(127,179,255,.9)!important;outline-offset:3px}
+/* dark mode: the panel follows the app's dark surfaces */
+[data-theme=dark] #hupi-panel{background:var(--surface);color:var(--ink);border-color:var(--line);box-shadow:0 22px 60px rgba(0,0,0,.55)}
+[data-theme=dark] #hupi-panel .hp-hello h3{color:var(--ink)}
+[data-theme=dark] #hupi-panel .hp-hello p,[data-theme=dark] #hupi-panel .hp-note,[data-theme=dark] #hupi-panel .hp-empty{color:var(--ink-3)}
+[data-theme=dark] #hupi-panel .hp-item{background:var(--raised);color:var(--ink);border-color:var(--line)}
+[data-theme=dark] #hupi-panel .hp-item:hover{border-color:var(--brand-700)}
+[data-theme=dark] #hupi-panel .hp-chat .msg{background:var(--tint);color:var(--ink)}
+[data-theme=dark] #hupi-panel .hp-chat .msg.me{background:#38477d;color:#fff}
+[data-theme=dark] #hupi-panel.emp .hp-chat .msg.me{background:#1f6b50}
+[data-theme=dark] #hupi-panel .hp-ask input{background:var(--raised);color:var(--ink);border-color:var(--line)}
+[data-theme=dark] #hupi-panel .hp-set,[data-theme=dark] #hupi-panel .hp-set label{color:var(--ink)}
+[data-theme=dark] #hupi-panel .hp-avs button{background:var(--raised);color:var(--ink);border-color:var(--line)}
+[data-theme=dark] #hupi-panel .hp-avs button.on{border-color:var(--brand-700)}
+[data-theme=dark] #hupi-panel header{background:linear-gradient(135deg,#26355e,#38477d)}
+[data-theme=dark] #hupi-panel.emp header{background:linear-gradient(135deg,#1b4d3b,#24684f)}
+@media (prefers-reduced-motion: reduce){#hupi .pose,#hupi .leg,#hupi .steam,#hupi .think circle,#hupi .hp-float{animation:none!important;transition:none!important}}

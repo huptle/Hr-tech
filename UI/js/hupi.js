@@ -29,48 +29,78 @@ const COLORS = {
 };
 const HELD = {
   clipboard: '<rect x="140" y="110" width="34" height="44" rx="5" fill="#ffd27a"/><rect x="149" y="105" width="16" height="9" rx="3" fill="#b98a2e"/><path d="M147 124h20M147 132h20M147 140h13" stroke="#8a6a20" stroke-width="2.5" stroke-linecap="round"/><path d="M152 147l4 4 8-9" stroke="#2f8a4b" stroke-width="3" fill="none" stroke-linecap="round"/>',
-  tea: '<rect x="146" y="112" width="24" height="22" rx="5" fill="#fff" stroke="#c9d1e3" stroke-width="2"/><path d="M170 117q8 4 0 11" stroke="#c9d1e3" stroke-width="3" fill="none"/><path d="M153 106q3-5 0-9M161 106q3-5 0-9" stroke="#b7c0d6" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="150" y="118" width="16" height="3" rx="1.5" fill="#d9b382"/>',
-  coffee: '<rect x="146" y="104" width="24" height="30" rx="5" fill="#fff" stroke="#c9d6cf" stroke-width="2"/><path d="M170 112q9 4 0 13" stroke="#c9d6cf" stroke-width="3" fill="none"/><path d="M152 98q3-6 0-10M160 98q3-6 0-10" stroke="#b7c4bd" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  tea: '<rect x="146" y="112" width="24" height="22" rx="5" fill="#fff" stroke="#c9d1e3" stroke-width="2"/><path d="M170 117q8 4 0 11" stroke="#c9d1e3" stroke-width="3" fill="none"/><path class="steam" d="M153 106q3-5 0-9M161 106q3-5 0-9" stroke="#b7c0d6" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="150" y="118" width="16" height="3" rx="1.5" fill="#d9b382"/>',
+  coffee: '<rect x="146" y="104" width="24" height="30" rx="5" fill="#fff" stroke="#c9d6cf" stroke-width="2"/><path d="M170 112q9 4 0 13" stroke="#c9d6cf" stroke-width="3" fill="none"/><path class="steam" d="M152 98q3-6 0-10M160 98q3-6 0-10" stroke="#b7c4bd" stroke-width="2" fill="none" stroke-linecap="round"/>',
   envelope: '<rect x="140" y="112" width="38" height="27" rx="4" fill="#fff" stroke="#c9d6cf" stroke-width="2"/><path d="M141 114l18 13 18-13" stroke="#9cc7b6" stroke-width="2.5" fill="none"/><circle cx="170" cy="112" r="6" fill="#e5484d"/>',
   balloon: '<path d="M160 150q-4-30 4-52" stroke="#9aa3b5" stroke-width="1.5" fill="none"/><ellipse cx="166" cy="78" rx="15" ry="19" fill="#ff7a93"/><path d="M162 96l4 5 4-5z" fill="#e5627c"/><ellipse cx="161" cy="71" rx="4" ry="6" fill="#fff" opacity=".45"/>',
+  book: '<path d="M134 120l20-6 20 6v26l-20-6-20 6z" fill="#7fb3ff"/><path d="M154 114v26" stroke="#4a7fd0" stroke-width="2"/><path d="M139 126l11-3M139 132l11-3M159 123l11 3M159 129l11 3" stroke="#fff" stroke-width="1.6" opacity=".8"/>',
 };
 const HATS = {
   santa: '<path d="M52 50q43-40 86 0z" fill="#e5484d"/><path d="M96 14q40 4 46 34" stroke="#e5484d" stroke-width="12" fill="none" stroke-linecap="round"/><circle cx="144" cy="50" r="8" fill="#fff"/><rect x="48" y="44" width="94" height="12" rx="6" fill="#fff"/>',
   party: '<path d="M78 46l17-40 17 40z" fill="#7fb3ff"/><path d="M84 32l22 0M88 22l14 0" stroke="#ffd27a" stroke-width="4"/><circle cx="95" cy="6" r="5" fill="#ff9eb5"/>',
 };
-function face(o, dark = '#1b2333') {
-  if (o.shades) return `<rect x="70" y="72" width="22" height="14" rx="5" fill="${dark}"/><rect x="98" y="72" width="22" height="14" rx="5" fill="${dark}"/><path d="M92 78h6" stroke="${dark}" stroke-width="3"/>`;
-  if (o.sleepy) return `<path d="M73 81q7 5 14 0M103 81q7 5 14 0" stroke="${dark}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
-  return `<g class="eyes"><circle cx="80" cy="80" r="6" fill="${dark}"/><circle cx="110" cy="80" r="6" fill="${dark}"/><circle cx="82" cy="78" r="2" fill="#fff"/><circle cx="112" cy="78" r="2" fill="#fff"/></g>`;
+/* NUI-27: real expressions. Faces: happy, joy, surprised, thinking, worried, love, wink, sleepy, relaxed, cool */
+const HEART = (cx, cy) => `<path d="M${cx} ${cy + 6}l-7.5-7.5a4.6 4.6 0 0 1 7.5-5.5a4.6 4.6 0 0 1 7.5 5.5z" fill="#ff4f7b"/>`;
+function eyes(f, c) {
+  const dots = (dx = 0, dy = 0, r = 6) => `<g class="eyes"><circle cx="${80 + dx}" cy="${80 + dy}" r="${r}" fill="${c}"/><circle cx="${110 + dx}" cy="${80 + dy}" r="${r}" fill="${c}"/><circle cx="${82 + dx}" cy="${78 + dy}" r="2" fill="#fff"/><circle cx="${112 + dx}" cy="${78 + dy}" r="2" fill="#fff"/></g>`;
+  const arcs = up => `<path d="M73 ${up ? 83 : 79}q7 ${up ? -8 : 6} 14 0M103 ${up ? 83 : 79}q7 ${up ? -8 : 6} 14 0" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+  switch (f) {
+    case 'cool': return `<rect x="70" y="72" width="22" height="14" rx="5" fill="#1b2333"/><rect x="98" y="72" width="22" height="14" rx="5" fill="#1b2333"/><path d="M92 78h6" stroke="#1b2333" stroke-width="3"/><path d="M74 75l6 0" stroke="#fff" stroke-width="2" opacity=".6"/>`;
+    case 'joy': return arcs(true);
+    case 'relaxed': case 'sleepy': return arcs(false);
+    case 'surprised': return `<g class="eyes"><circle cx="80" cy="79" r="8" fill="#fff" stroke="${c}" stroke-width="3"/><circle cx="110" cy="79" r="8" fill="#fff" stroke="${c}" stroke-width="3"/><circle cx="80" cy="79" r="3.5" fill="${c}"/><circle cx="110" cy="79" r="3.5" fill="${c}"/></g>`;
+    case 'thinking': return dots(3, -4, 5.5);
+    case 'worried': return dots(0, 2, 5.5) + `<path d="M71 68l14 4M119 68l-14 4" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;
+    case 'love': return HEART(80, 76) + HEART(110, 76);
+    case 'wink': return `<circle cx="80" cy="80" r="6" fill="${c}"/><circle cx="82" cy="78" r="2" fill="#fff"/><path d="M103 81q7-7 14 0" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+    default: return dots();
+  }
 }
+function mouth(f, c) {
+  switch (f) {
+    case 'joy': case 'love': return `<path d="M83 94q12 16 24 0z" fill="${c}"/><path d="M89 101q6 4 12 0" stroke="#ff8fa3" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    case 'surprised': return `<ellipse cx="95" cy="100" rx="5.5" ry="7" fill="${c}"/>`;
+    case 'sleepy': return `<ellipse cx="95" cy="100" rx="4" ry="5" fill="${c}"/>`;
+    case 'thinking': return `<path d="M90 100q6-3 12 0" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+    case 'worried': return `<path d="M85 101q5-5 10 0t10 0" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+    case 'relaxed': return `<path d="M87 97q8 6 16 0" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+    default: return `<path d="M85 97q10 9 20 0" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+  }
+}
+const extras = f => f === 'thinking' ? '<g class="think"><circle cx="150" cy="44" r="4" fill="#c9d1e3"/><circle cx="160" cy="30" r="6" fill="#c9d1e3"/><circle cx="174" cy="14" r="9" fill="#dfe5f1"/></g>'
+  : f === 'love' ? '<path class="hp-float" d="M156 40l-6-6a3.6 3.6 0 0 1 6-4.4a3.6 3.6 0 0 1 6 4.4z" fill="#ff7a93"/>'
+  : f === 'sleepy' ? '<text class="zz" x="140" y="40" font-size="22" font-weight="700" fill="#9fb0d6">z</text>'
+  : f === 'relaxed' ? '<text class="hp-float" x="146" y="44" font-size="20" fill="#9fb0d6">♪</text>'
+  : f === 'surprised' ? '<path d="M150 30v14M158 34l-5 10M142 34l5 10" stroke="#ffd27a" stroke-width="3" stroke-linecap="round"/>'
+  : f === 'worried' ? '<path d="M140 52q4 8 0 12q-4-4 0-12z" fill="#7fc4ff"/>' : '';
 const legs = c => `<rect x="68" y="168" width="16" height="26" rx="8" fill="${c[1]}" class="leg l"/><rect x="106" y="168" width="16" height="26" rx="8" fill="${c[1]}" class="leg r"/>`;
 const arm = c => `<rect x="128" y="112" width="20" height="13" rx="6.5" fill="${c[0]}"/><g class="arm"><rect x="30" y="100" width="28" height="13" rx="6.5" fill="${c[0]}" transform="rotate(-40 52 106)"/><circle cx="33" cy="86" r="8.5" fill="${c[0]}"/></g>`;
-const smile = (o, col = '#1b2333') => o.sleepy ? `<ellipse cx="95" cy="100" rx="5" ry="6" fill="${col}"/>` : `<path d="M85 97q10 9 20 0" stroke="${col}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+const cheeks = (f, y = 97, a = 70, b = 120) => `<circle cx="${a}" cy="${y}" r="${f === 'joy' || f === 'love' ? 6.5 : 5}" fill="#ffc2cf"/><circle cx="${b}" cy="${y}" r="${f === 'joy' || f === 'love' ? 6.5 : 5}" fill="#ffc2cf"/>`;
 const BODIES = {
   hupi: (c, emp, o) => `${legs(c)}<rect x="45" y="40" width="100" height="135" rx="34" fill="${c[0]}"/>
     ${emp ? '<path d="M72 112l23 22 23-22" stroke="#ffd27a" stroke-width="4" fill="none"/><rect x="82" y="132" width="26" height="30" rx="5" fill="#fff"/><circle cx="95" cy="142" r="5" fill="#2f7a5d"/><rect x="87" y="150" width="16" height="4" rx="2" fill="#9cc7b6"/>'
       : '<rect x="80" y="128" width="30" height="30" rx="6" fill="#fff"/><path d="M87 133h4.5v7h7v-7h4.5v20h-4.5v-8.5h-7v8.5H87z" fill="#324975"/>'}
-    <rect x="58" y="56" width="74" height="58" rx="24" fill="#fff"/>${face(o)}<circle cx="70" cy="97" r="5" fill="#ffc2cf"/><circle cx="120" cy="97" r="5" fill="#ffc2cf"/>${smile(o)}
+    <rect x="58" y="56" width="74" height="58" rx="24" fill="#fff"/>${eyes(o.face, '#1b2333')}${cheeks(o.face)}${mouth(o.face, '#1b2333')}
     ${o.hat ? '' : emp ? '<path d="M55 52q40-36 80 0z" fill="#ffd27a"/><rect x="118" y="44" width="34" height="9" rx="4.5" fill="#e8b94f"/>'
       : '<path d="M52 78q0-44 43-44t43 44" stroke="#9fb0d6" stroke-width="6" fill="none"/><rect x="44" y="70" width="14" height="22" rx="6" fill="#9fb0d6"/><rect x="132" y="70" width="14" height="22" rx="6" fill="#9fb0d6"/><path d="M50 90q2 18 22 20" stroke="#9fb0d6" stroke-width="3" fill="none"/><circle cx="74" cy="110" r="4" fill="#9fb0d6"/>'}`,
-  bolt: (c, emp, o) => `${legs(c)}<path d="M95 40V20" stroke="${c[1]}" stroke-width="4"/><circle class="bulb" cx="95" cy="17" r="7" fill="#ffd27a"/>
+  bolt: (c, emp, o) => `${legs(c)}<path d="M95 40V20" stroke="${c[1]}" stroke-width="4"/><circle class="bulb" cx="95" cy="17" r="7" fill="${o.face === 'worried' ? '#ff8f8f' : o.face === 'joy' || o.face === 'love' ? '#7dffb0' : '#ffd27a'}"/>
     <rect x="45" y="40" width="100" height="135" rx="18" fill="${c[0]}"/><circle cx="52" cy="50" r="3" fill="${c[1]}"/><circle cx="138" cy="50" r="3" fill="${c[1]}"/>
-    <rect x="56" y="52" width="78" height="60" rx="14" fill="#16202f"/>${face(o, '#5ff2e3')}${o.sleepy ? '' : '<path d="M85 97q10 8 20 0" stroke="#5ff2e3" stroke-width="3.5" fill="none" stroke-linecap="round"/>'}
+    <rect x="56" y="52" width="78" height="60" rx="14" fill="#16202f"/>${o.face === 'cool' ? eyes('cool') : eyes(o.face, '#5ff2e3')}${mouth(o.face, '#5ff2e3')}
     <rect x="40" y="76" width="7" height="18" rx="3" fill="${c[1]}"/><rect x="143" y="76" width="7" height="18" rx="3" fill="${c[1]}"/>
     ${emp ? '<path d="M62 118v50M128 118v50" stroke="#f2b84b" stroke-width="7" stroke-linecap="round"/><rect x="80" y="132" width="30" height="22" rx="5" fill="#e9f5f4"/><circle cx="88" cy="143" r="4" fill="#2a8c8c"/><rect x="95" y="140" width="11" height="3" rx="1.5" fill="#9fd1d1"/>'
       : '<path d="M88 116h14l-3 6 5 30-9 8-9-8 5-30z" fill="#e5484d"/><rect x="66" y="160" width="58" height="6" rx="3" fill="#3f4f73" opacity=".5"/>'}`,
-  mochi: (c, emp, o) => `${legs(c)}<path d="M54 62l6-40 26 26zM136 62l-6-40-26 26z" fill="${c[0]}"/><path d="M60 52l3-20 14 14zM130 52l-3-20-14 14z" fill="#ffc2cf"/>
-    <rect x="45" y="40" width="100" height="135" rx="46" fill="${c[0]}"/><ellipse cx="95" cy="88" rx="40" ry="32" fill="#fff4e8"/>${face(o)}
-    <path d="M91 92l4 4 4-4z" fill="#ff8fa3"/><path d="M95 96q-5 6-10 3M95 96q5 6 10 3" stroke="#1b2333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-    <path d="M58 90l-16-3M58 96l-15 3M132 90l16-3M132 96l15 3" stroke="#c9b8a6" stroke-width="2" stroke-linecap="round"/><circle cx="68" cy="99" r="5" fill="#ffc2cf"/><circle cx="122" cy="99" r="5" fill="#ffc2cf"/>
+  mochi: (c, emp, o) => `${legs(c)}<path class="ear l" d="M54 62l6-40 26 26zM136 62l-6-40-26 26z" fill="${c[0]}"/><path d="M60 52l3-20 14 14zM130 52l-3-20-14 14z" fill="#ffc2cf"/>
+    <rect x="45" y="40" width="100" height="135" rx="46" fill="${c[0]}"/><ellipse cx="95" cy="88" rx="40" ry="32" fill="#fff4e8"/>${eyes(o.face, '#1b2333')}
+    <path d="M91 91l4 4 4-4z" fill="#ff8fa3"/>${!o.face || o.face === 'happy' || o.face === 'cool' || o.face === 'wink' ? '<path d="M95 95q-5 6-10 3M95 95q5 6 10 3" stroke="#1b2333" stroke-width="2.5" fill="none" stroke-linecap="round"/>' : mouth(o.face, '#1b2333').replace(/cy="100"/g, 'cy="102"')}
+    <path d="M58 90l-16-3M58 96l-15 3M132 90l16-3M132 96l15 3" stroke="#c9b8a6" stroke-width="2" stroke-linecap="round"/>${cheeks(o.face, 99, 68, 122)}
     ${emp ? '<path d="M50 122q45 18 90 0v10q-45 18-90 0z" fill="#2f7a5d"/><path d="M118 128l8 30h-12l-4-28z" fill="#2f7a5d"/>'
-      : o.shades || o.sleepy ? '' : '<circle cx="80" cy="80" r="11" fill="none" stroke="#1b2333" stroke-width="2.5"/><circle cx="110" cy="80" r="11" fill="none" stroke="#1b2333" stroke-width="2.5"/><path d="M91 80h8" stroke="#1b2333" stroke-width="2.5"/>'}
+      : ['happy', 'thinking', 'worried', undefined, ''].includes(o.face) ? '<circle cx="80" cy="80" r="11" fill="none" stroke="#1b2333" stroke-width="2.5"/><circle cx="110" cy="80" r="11" fill="none" stroke="#1b2333" stroke-width="2.5"/><path d="M91 80h8" stroke="#1b2333" stroke-width="2.5"/>' : ''}
     ${emp ? '' : '<rect x="80" y="140" width="30" height="22" rx="5" fill="#fff"/><path d="M87 145h3.5v5h5v-5h3.5v13h-3.5v-5h-5v5H87z" fill="#7a5fb5"/>'}`,
 };
 function draw(av, emp, o = {}) {
   const c = COLORS[av][emp ? 'emp' : 'hr'];
-  return `<svg viewBox="0 0 190 210" aria-hidden="true"><ellipse class="shadow" cx="95" cy="202" rx="46" ry="6" fill="rgba(40,55,95,.16)"/><g class="body">
-    ${BODIES[av](c, emp, o)}${o.hat ? HATS[o.hat] : ''}${HELD[o.held] || ''}${arm(c)}</g>${o.sleepy ? '<text class="zz" x="140" y="40" font-size="22" font-weight="700" fill="#9fb0d6">z</text>' : ''}</svg>`;
+  return `<svg viewBox="0 0 190 210" aria-hidden="true"><ellipse class="shadow" cx="95" cy="202" rx="46" ry="6" fill="rgba(40,55,95,.16)"/><g class="pose"><g class="body">
+    ${BODIES[av](c, emp, o)}${o.hat ? HATS[o.hat] : ''}${HELD[o.held] || ''}${arm(c)}</g></g>${extras(o.face)}</svg>`;
 }
 const avatar = () => { const a = store.get('av-' + side(), 'hupi'); return AVATARS[a] ? a : 'hupi'; };
 
@@ -79,33 +109,31 @@ function mood() {
   if (store.get('season', 'on') !== 'on') return {};
   const d = new Date(), m = d.getMonth() + 1, day = d.getDate(), h = d.getHours();
   const birthday = S.eng && (S.eng.celebrate || []).some(c => c.inDays === 0);
-  return {
-    hat: m === 12 && day >= 15 ? 'santa' : m === 1 && day <= 3 ? 'party' : birthday ? 'party' : '',
-    shades: d.getDay() === 5 && h >= 15,
-    sleepy: h >= 21 || h < 6,
-    balloon: birthday,
-  };
+  return { hat: m === 12 && day >= 15 ? 'santa' : m === 1 && day <= 3 ? 'party' : birthday ? 'party' : '', cool: d.getDay() === 5 && h >= 15, sleepy: h >= 21 || h < 6, balloon: birthday };
 }
 
 /* ---------- elements ---------- */
 const root = document.createElement('div');
 root.id = 'hupi'; root.hidden = off;
-root.innerHTML = '<button class="fig" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Hupi, your Huptle buddy: open today\'s briefing and chat"></button><button class="x" type="button" aria-label="Hide Hupi">×</button><div class="say" role="status" aria-live="polite"></div>';
+root.innerHTML = '<button class="fig" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Hupi, your Huptle buddy: select for today\'s briefing and chat, double-click to play, drag onto a card to sit there"></button><button class="x" type="button" aria-label="Hide Hupi">×</button><div class="say" role="status" aria-live="polite"></div>';
 const panel = document.createElement('section');
 panel.id = 'hupi-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Hupi');
 document.body.append(root, panel);
 const fig = root.querySelector('.fig'), say = root.querySelector('.say');
-let pose = '', held = 'clipboard', sayTimer = 0, sayAct = null;
+let pose = '', held = 'clipboard', base = 'happy', face = '', faceTimer = 0, sayTimer = 0, sayAct = null;
 
+/* base = the mood from what is going on; express() shows a passing reaction for a moment */
 function setPose(h = held) {
   held = h;
   const md = mood(), emp = isEmp(), av = avatar();
-  const o = { held: md.balloon && h !== 'envelope' ? 'balloon' : h, hat: md.hat, shades: md.shades || (emp && h === 'coffee-shades'), sleepy: md.sleepy && h !== 'envelope' };
-  if (o.held === 'coffee-shades') o.held = 'coffee';
-  const key = [av, emp, o.held, o.hat, o.shades, o.sleepy].join('|');
+  const f = face || (md.sleepy && h !== 'envelope' ? 'sleepy' : root.classList.contains('sit') && base === 'happy' ? 'relaxed' : (md.cool || h === 'coffee-shades') && base === 'happy' ? 'cool' : base);
+  const o = { held: md.balloon && h !== 'envelope' ? 'balloon' : h === 'coffee-shades' ? 'coffee' : root.classList.contains('sit') && h === 'tea' && base === 'happy' ? 'book' : h, hat: md.hat, face: f };
+  const key = [av, emp, o.held, o.hat, o.face].join('|');
   if (key === pose) return;
-  pose = key; fig.innerHTML = draw(av, emp, o); root.className = `${emp ? 'emp' : 'hr'} av-${av}`;
+  pose = key; fig.innerHTML = draw(av, emp, o);
+  root.classList.remove('hr', 'emp', 'av-hupi', 'av-bolt', 'av-mochi'); root.classList.add(emp ? 'emp' : 'hr', 'av-' + av);
 }
+const express = (f, ms = 2600) => { face = f; setPose(); clearTimeout(faceTimer); faceTimer = setTimeout(() => { face = ''; setPose(); }, ms); };
 const play = cls => { root.classList.remove(cls); void root.offsetWidth; root.classList.add(cls); setTimeout(() => root.classList.remove(cls), 2400); };
 const speak = (text, act, ms = 6500) => {
   if (off || !panel.hidden) return;
@@ -121,77 +149,154 @@ const confetti = () => {
     root.appendChild(b); setTimeout(() => b.remove(), 1200);
   }
 };
+const dust = () => { if (reduce) return; const d = document.createElement('i'); d.className = 'dust'; root.appendChild(d); setTimeout(() => d.remove(), 600); };
 say.addEventListener('click', () => { const a = sayAct; say.classList.remove('on'); if (a) a(); });
 
 /* with Hupi on a wide screen, the chat lives in Hupi and the HAi button steps aside */
 const syncChat = () => document.body.classList.toggle('hupi-chat', !off && wide.matches);
-wide.addEventListener?.('change', () => { syncChat(); place(homeX(), true); });
+wide.addEventListener?.('change', () => { syncChat(); toGround(homeX(), true); });
 const setOff = v => { off = v; root.hidden = v; if (v) closePanel(); try { localStorage.setItem('huptle-hupi', v ? 'off' : 'on'); } catch { /* private mode */ } syncChat(); if (HX.refresh) HX.refresh(); };
 root.querySelector('.x').addEventListener('click', () => { setOff(true); toast('Hupi is taking a break. Bring Hupi back from your account menu.'); });
-A['hupi-toggle'] = () => { setOff(!off); if (!off) { place(homeX(), true); play('wave'); speak(isEmp() ? 'Hi again! 👋' : 'Back to work! 👋'); } };
+A['hupi-toggle'] = () => { setOff(!off); if (!off) { toGround(homeX(), true); play('wave'); express('joy'); speak(isEmp() ? 'Hi again! 👋' : 'Back to work! 👋'); } };
 HX.hupiOn = () => !off && wide.matches;
 
-/* ---------- position on the bottom edge ---------- */
-const W = 70;
-let x = 0, walking = 0, dragging = false;
+/* ---------- moving around: the bottom edge, and the top of cards on the page ---------- */
+const W = 70, H = 80, SEAT = Math.round(H * 172 / 210); /* SEAT: from Hupi's top to where the body ends */
+let x = 0, y = 0, tile = null, busy = false, dragging = false, idleAt = Date.now(), moveTimer = 0;
 const dockBox = () => { const d = document.querySelector('#dock .dockbar'); return d ? d.getBoundingClientRect() : null; };
-const clampX = v => Math.max(12, Math.min(innerWidth - W - 12, v));
+const clampX = v => Math.max(8, Math.min(innerWidth - W - 8, v));
 const homeX = () => { const r = parseFloat(store.get('x', '')); return clampX(Number.isFinite(r) ? r * innerWidth : innerWidth - W - 40); };
-function place(nx, instant) {
-  nx = clampX(nx);
-  const dist = Math.abs(nx - x), ms = instant || reduce ? 0 : Math.min(4000, 400 + dist * 7);
-  root.classList.toggle('left', nx < x);
-  root.style.transition = ms ? `left ${ms}ms linear` : 'none';
-  if (ms) { root.classList.add('walking'); clearTimeout(walking); walking = setTimeout(() => root.classList.remove('walking'), ms); }
-  x = nx; root.style.left = x + 'px';
+const groundY = sit => innerHeight - H - (sit ? -14 : 10);
+/* the speech bubble opens towards the free side of the screen */
+const edges = () => { root.classList.toggle('east', x < 300); root.classList.toggle('low', y < 170); };
+const sitting = v => { root.classList.toggle('sit', v); setPose(); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+/* move to (nx, ny); speed in px per second; a hop arcs over the way */
+function moveTo(nx, ny, { speed = 150, hop = false, instant = false } = {}) {
+  nx = clampX(nx); ny = Math.max(64, Math.min(groundY(true), ny));
+  const dist = Math.hypot(nx - x, ny - y), ms = instant || reduce ? 0 : Math.max(250, Math.min(4500, dist / speed * 1000));
+  if (Math.abs(nx - x) > 4) root.classList.toggle('left', nx < x);
+  root.style.transition = ms ? `left ${ms}ms linear, top ${ms}ms ${hop ? 'cubic-bezier(.3,-.55,.6,1)' : 'linear'}` : 'none';
+  clearTimeout(moveTimer);
+  if (ms) { root.classList.add(speed > 300 ? 'running' : 'walking'); if (hop) root.classList.add('hopping'); moveTimer = setTimeout(() => root.classList.remove('walking', 'running', 'hopping'), ms); }
+  x = nx; y = ny; root.style.left = x + 'px'; root.style.top = y + 'px'; edges();
   if (!panel.hidden) placePanel();
   return ms;
 }
-/* a stroll: somewhere on the bottom edge that is not behind the dock */
+function toGround(nx = x, instant = false, opts = {}) { const from = tile; tile = null; sitting(false); const ms = moveTo(nx, groundY(false), { ...opts, instant, hop: !!from || opts.hop }); return ms; }
+/* the cards Hupi can sit on: visible, wide enough and clear of the top bar */
+const TILE = '.card, .cell, .stat, .kudos, .hello .seg, .bento';
+const tiles = () => [...document.querySelectorAll(TILE)].filter(el => {
+  if (el.closest('#hupi-panel, #layer, .modal, #dock')) return false;
+  const r = el.getBoundingClientRect(); return r.width >= 150 && r.top > 110 && r.top < innerHeight - 160 && r.left > 0 && r.right < innerWidth;
+});
+function perch(el, atX) {
+  const r = el.getBoundingClientRect();
+  tile = { el, dx: (atX == null ? r.left + 20 + Math.random() * Math.max(0, r.width - W - 40) : clampX(atX)) - r.left };
+  sitting(false);
+  const ms = moveTo(r.left + tile.dx, r.top - SEAT, { hop: true, speed: 420 });
+  setTimeout(() => { if (tile && tile.el === el) { sitting(true); root.classList.add('swing'); } }, ms + 30);
+  return ms;
+}
+/* stay on the card while the page scrolls; jump down when it goes away */
+const follow = () => {
+  if (!tile || dragging) return;
+  const el = tile.el, r = el.getBoundingClientRect();
+  if (!el.isConnected || r.top < 70 || r.top > innerHeight - 120 || r.width < 60) { root.classList.remove('swing'); toGround(clampX(x), false); return; }
+  root.style.transition = 'none'; x = clampX(r.left + tile.dx); y = r.top - SEAT; root.style.left = x + 'px'; root.style.top = y + 'px'; edges();
+  if (!panel.hidden) placePanel();
+};
+addEventListener('scroll', follow, { passive: true, capture: true });
+addEventListener('resize', () => { if (tile) follow(); else moveTo(homeX(), groundY(root.classList.contains('sit')), { instant: true }); });
+addEventListener('hashchange', () => { if (tile) { root.classList.remove('swing'); toGround(x); } });
+
+/* now and then: stroll, sit down for a rest, or hop up onto a card */
 function stroll() {
-  if (off || dragging || reduce || document.hidden || !panel.hidden || say.classList.contains('on') || store.get('roam', 'on') !== 'on') return;
+  if (off || busy || dragging || reduce || document.hidden || !panel.hidden || say.classList.contains('on') || store.get('roam', 'on') !== 'on') return;
+  const idle = Date.now() - idleAt, r = Math.random();
+  if (tile) { if (idle > 50000 || r < 0.35) { root.classList.remove('swing'); toGround(x); idleAt = Date.now(); } return; }
+  if (r < 0.3) { const list = tiles(); if (list.length) { perch(list[Math.floor(Math.random() * list.length)]); idleAt = Date.now(); return; } }
+  if (r < 0.55 && !root.classList.contains('sit')) { sitting(true); moveTo(x, groundY(true), { speed: 60 }); idleAt = Date.now(); return; }
   const d = dockBox(), zones = [];
   if (d) { if (d.left - W - 24 > 40) zones.push([24, d.left - W - 24]); if (innerWidth - W - 24 > d.right + 24) zones.push([d.right + 24, innerWidth - W - 24], [d.right + 24, innerWidth - W - 24]); }
   else zones.push([24, innerWidth - W - 24]);
   const [a, b] = zones[Math.floor(Math.random() * zones.length)];
-  const ms = place(a + Math.random() * Math.max(0, b - a));
-  setTimeout(() => { if (Math.random() < 0.3) play('look'); }, ms + 200);
-  setTimeout(() => { if (!dragging && panel.hidden && Math.random() < 0.5) place(homeX()); }, ms + 9000);
+  sitting(false); const ms = moveTo(a + Math.random() * Math.max(0, b - a), groundY(false));
+  setTimeout(() => { if (Math.random() < 0.4) { play('look'); express('thinking', 1800); } }, ms + 200);
+  idleAt = Date.now();
 }
-setInterval(stroll, 34000);
+setInterval(stroll, 15000);
 
-/* drag along the bottom edge; where Hupi is dropped becomes home */
+/* double-click: zoomies around the screen, over a few cards and back home */
+async function zoomies() {
+  if (busy || reduce) return; busy = true; closePanel(); say.classList.remove('on');
+  express('joy', 12000); speak('Wheee! 🏃', null, 2500);
+  const d = dockBox(), list = tiles().sort(() => Math.random() - 0.5).slice(0, 3);
+  root.classList.remove('swing');
+  await wait(toGround(x, false, { speed: 600 }) + 40);
+  for (const tx of [16, innerWidth - W - 16]) { const t = moveTo(tx, groundY(false), { speed: 900 }); const iv = setInterval(dust, 120); await wait(t + 60); clearInterval(iv); play('jump'); await wait(300); }
+  for (const el of list) { await wait(perch(el) + 300); root.classList.remove('swing'); sitting(false); play('jump'); await wait(450); }
+  if (list.length) await wait(toGround(d ? Math.min(homeX(), innerWidth - W - 16) : homeX(), false, { speed: 600 }) + 60);
+  await wait(moveTo(homeX(), groundY(false), { speed: 700 }) + 60);
+  confetti(); play('jump'); express('love', 2200); busy = false; idleAt = Date.now();
+}
+
+/* drag Hupi anywhere: drop on a card to sit on it, anywhere else to land on the bottom edge */
 let down = null;
-fig.addEventListener('pointerdown', e => { down = { px: e.clientX, x }; });
+fig.addEventListener('pointerdown', e => { down = { px: e.clientX, py: e.clientY, x, y }; });
 addEventListener('pointermove', e => {
   if (!down) return;
-  if (!dragging && Math.abs(e.clientX - down.px) > 6) { dragging = true; root.classList.add('drag'); fig.setPointerCapture?.(e.pointerId); }
-  if (dragging) { root.style.transition = 'none'; root.classList.toggle('left', e.clientX < down.px); x = clampX(down.x + e.clientX - down.px); root.style.left = x + 'px'; if (!panel.hidden) placePanel(); }
+  if (!dragging && Math.hypot(e.clientX - down.px, e.clientY - down.py) > 6) { dragging = true; tile = null; root.classList.remove('swing'); sitting(false); root.classList.add('drag'); fig.setPointerCapture?.(e.pointerId); express('surprised', 60000); }
+  if (dragging) {
+    root.style.transition = 'none'; root.classList.toggle('left', e.clientX < down.px);
+    x = clampX(down.x + e.clientX - down.px); y = Math.max(64, Math.min(groundY(false), down.y + e.clientY - down.py)); root.style.left = x + 'px'; root.style.top = y + 'px';
+    document.querySelectorAll('.hupi-seat').forEach(t => t.classList.remove('hupi-seat'));
+    const t = under(); if (t) t.classList.add('hupi-seat');
+    if (!panel.hidden) placePanel();
+  }
 });
+const under = () => {
+  root.style.pointerEvents = 'none'; fig.style.pointerEvents = 'none';
+  const el = document.elementFromPoint(x + W / 2, y + H + 6);
+  root.style.pointerEvents = ''; fig.style.pointerEvents = '';
+  const t = el && el.closest(TILE); return t && tiles().includes(t) ? t : null;
+};
 addEventListener('pointerup', () => {
-  if (dragging) { store.set('x', (x / innerWidth).toFixed(4)); setTimeout(() => { dragging = false; root.classList.remove('drag'); }, 0); }
+  if (dragging) {
+    const t = under(); document.querySelectorAll('.hupi-seat').forEach(s => s.classList.remove('hupi-seat'));
+    root.classList.remove('drag'); fig.blur();
+    if (t) { perch(t, x); express('joy', 1800); speak('Comfy spot! 😊', null, 2500); }
+    else { toGround(x, false, { speed: 500 }); store.set('x', (x / innerWidth).toFixed(4)); express('happy', 10); }
+    setTimeout(() => { dragging = false; }, 0); idleAt = Date.now();
+  }
   down = null;
 });
-addEventListener('resize', () => place(homeX(), true));
 
-/* walk to something on the screen and point at it */
+/* walk (or hop onto the card) next to something on the screen and point at it */
 function showMe(el, note) {
   if (!el) return false;
   closePanel();
   el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
-  setTimeout(() => {
-    const r = el.getBoundingClientRect();
-    const ms = place(r.left + r.width / 2 - W / 2);
-    setTimeout(() => {
-      root.classList.add('point'); el.classList.add('hupi-ping');
-      if (note) speak(note, null, 5000);
-      setTimeout(() => { root.classList.remove('point'); el.classList.remove('hupi-ping'); }, 3200);
-    }, ms + 60);
+  setTimeout(async () => {
+    const r = el.getBoundingClientRect(), card = el.closest(TILE);
+    let ms;
+    if (card && tiles().includes(card) && r.top < innerHeight - 220) { ms = perch(card, r.right + 6 < innerWidth - W ? r.right + 6 : r.left - W - 6); }
+    else { sitting(false); ms = moveTo(r.left + r.width / 2 - W / 2, groundY(false)); }
+    await wait(ms + 80);
+    root.classList.remove('swing'); root.classList.add('point'); el.classList.add('hupi-ping'); express('joy', 3000);
+    if (note) speak(note, null, 5000);
+    setTimeout(() => { root.classList.remove('point'); el.classList.remove('hupi-ping'); }, 3200);
   }, reduce ? 0 : 350);
   return true;
 }
 const visible = sel => [...document.querySelectorAll(sel)].find(e => e.offsetParent !== null && !e.closest('#hupi-panel'));
 const goHash = h => { if (location.hash !== '#/' + h) location.hash = '#/' + h; };
+/* the cursor coming close makes Hupi look up; a few quick taps make Hupi giggle */
+addEventListener('pointermove', e => {
+  if (off || dragging || face) return;
+  const d = Math.hypot(e.clientX - (x + W / 2), e.clientY - (y + H / 2));
+  if (d < 90 && !root.classList.contains('noticed')) { root.classList.add('noticed'); express('wink', 1100); setTimeout(() => root.classList.remove('noticed'), 9000); }
+}, { passive: true });
 
 /* ---------- today's briefing ---------- */
 const pendingFor = () => [
@@ -255,6 +360,9 @@ function placePanel() {
   const w = Math.min(360, innerWidth - 24);
   panel.style.width = w + 'px';
   panel.style.left = Math.max(12, Math.min(innerWidth - w - 12, x + W / 2 - w / 2)) + 'px';
+  /* above Hupi when there is room, otherwise below (Hupi may be sitting on a card near the top) */
+  if (y > innerHeight * 0.45) { panel.style.bottom = Math.max(12, innerHeight - y + 8) + 'px'; panel.style.top = 'auto'; }
+  else { panel.style.top = Math.min(innerHeight - 200, y + H + 8) + 'px'; panel.style.bottom = 'auto'; }
 }
 const QUICK = { emp: ['How many leave days do I have?', 'Show my payslip', 'Apply leave tomorrow'], hr: ['Show approvals', 'Go to payroll', 'Next holiday'] };
 function render() {
@@ -291,12 +399,15 @@ function openPanel(t) {
   if (off) return;
   if (t) tab = t;
   say.classList.remove('on'); panel.hidden = false; fig.setAttribute('aria-expanded', 'true');
-  placePanel(); render(); play('wave');
+  placePanel(); render(); play('wave'); express('joy', 1500);
   requestAnimationFrame(() => panel.classList.add('on'));
   if (tab === 'chat') setTimeout(() => $('#hp-q')?.focus(), 50);
 }
 function closePanel() { if (panel.hidden) return; panel.classList.remove('on'); panel.hidden = true; fig.setAttribute('aria-expanded', 'false'); }
-fig.addEventListener('click', () => { if (dragging) return; if (panel.hidden) openPanel(); else closePanel(); });
+/* one click opens the panel; a double-click starts the zoomies instead */
+let clickTimer = 0;
+fig.addEventListener('click', () => { if (dragging) return; clearTimeout(clickTimer); clickTimer = setTimeout(() => { if (panel.hidden) openPanel(); else closePanel(); }, 260); });
+fig.addEventListener('dblclick', e => { e.preventDefault(); clearTimeout(clickTimer); zoomies(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { closePanel(); fig.focus(); } });
 addEventListener('hashchange', () => closePanel()); /* moving to another screen puts the panel away */
 document.addEventListener('pointerdown', e => { if (!panel.hidden && !e.target.closest('#hupi-panel, #hupi, #layer, .modal, #toasts')) closePanel(); });
@@ -325,7 +436,7 @@ function command(q) {
   if (m && MODULES[m[1]]) { reply(`Taking you to ${m[1]}.`); closePanel(); goHash(MODULES[m[1]]); return true; }
   return false;
 }
-const ask = q => { q = q.trim(); if (!q) return; if (!command(q)) { if (A.ask) A.ask(q); render(); } };
+let ask = q => { q = q.trim(); if (!q) return; if (!command(q)) { if (A.ask) A.ask(q); render(); } };
 
 panel.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -352,12 +463,18 @@ A['hupi-chat'] = () => (HX.hupiOn() ? openPanel('chat') : haiBtn()?.click());
 function update(key) {
   if (off) return;
   const emp = isEmp(), home = (key || '').startsWith('home');
-  if (pose && pose.split('|')[1] !== String(emp)) { say.classList.remove('on'); sayAct = null; closePanel(); }
+  if (pose && pose.split('|')[1] !== String(emp)) { say.classList.remove('on'); sayAct = null; closePanel(); express('surprised', 1200); }
   if (emp) {
-    const slip = mySlip();
-    if (slip && !once.has('slip')) { once.add('slip'); setPose('envelope'); play('jump'); speak('Your payslip is ready! 💌', () => A.payslip && A.payslip(S.me), 9000); }
-    else { const t = today(); setPose((S.leaves || []).some(l => l.emp === S.me && l.status === 'Approved' && l.to >= t) ? 'coffee-shades' : 'coffee'); }
-  } else setPose(pendingFor() ? 'clipboard' : 'tea');
+    const slip = mySlip(), t = today();
+    base = 'happy';
+    if (slip && !once.has('slip')) { once.add('slip'); setPose('envelope'); play('jump'); express('love', 4000); speak('Your payslip is ready! 💌', () => A.payslip && A.payslip(S.me), 9000); }
+    else setPose((S.leaves || []).some(l => l.emp === S.me && l.status === 'Approved' && l.to >= t) ? 'coffee-shades' : 'coffee');
+  } else {
+    /* lots waiting makes Hupi a little worried; a few makes Hupi thoughtful; none is tea time */
+    const n = pendingFor();
+    base = n >= 5 ? 'worried' : n ? 'thinking' : 'happy';
+    setPose(n ? 'clipboard' : 'tea');
+  }
   render();
   if (!home) return;
   /* once a day: the briefing opens by itself; later visits get a short nudge */
@@ -374,13 +491,19 @@ const toasts = document.getElementById('toasts');
 if (toasts) new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => {
   if (off || !n.textContent) return;
   const t = n.textContent;
-  if (/^Clocked in/i.test(t)) { setPose('coffee'); play('wave'); speak('Good morning! Have a great day ☕'); }
-  else if (/^Clocked out/i.test(t)) { play('wave'); speak('See you tomorrow 👋'); }
-  else if (/payroll for .* is approved|salary slips approved and published/i.test(t)) { play('jump'); confetti(); speak('Payroll done! 🎉'); }
-  else if (isEmp() && /leave/i.test(t) && /approved/i.test(t)) { setPose('coffee-shades'); play('jump'); speak('Holiday mode 😎'); }
-  else if (/approved|hired|offer saved|resolved|paid \(|all tasks complete|recognition posted|verified/i.test(t)) { play('jump'); confetti(); }
+  if (/^Clocked in/i.test(t)) { setPose('coffee'); play('wave'); express('joy'); speak('Good morning! Have a great day ☕'); }
+  else if (/^Clocked out/i.test(t)) { play('wave'); express('relaxed', 4000); speak('See you tomorrow 👋'); }
+  else if (/payroll for .* is approved|salary slips approved and published/i.test(t)) { play('jump'); confetti(); express('joy', 4000); speak('Payroll done! 🎉'); }
+  else if (isEmp() && /leave/i.test(t) && /approved/i.test(t)) { setPose('coffee-shades'); play('jump'); express('cool', 4000); speak('Holiday mode 😎'); }
+  else if (/recognition posted|thank|wish/i.test(t)) { play('jump'); confetti(); express('love', 3000); }
+  else if (/approved|hired|offer saved|resolved|paid \(|all tasks complete|verified|published|saved|created/i.test(t)) { play('jump'); confetti(); express('joy', 2500); }
+  else if (/rejected|removed|cancelled/i.test(t)) express('surprised', 1800);
+  else if (/not |could not|cannot|failed|error|only |choose|enter |too many/i.test(t)) { play('look'); express('worried', 2600); }
 }))).observe(toasts, { childList: true });
 
-setPose('clipboard'); syncChat(); place(homeX(), true);
-setTimeout(() => place(homeX(), true), 300); /* the dock settles after the first paint */
+setPose('clipboard'); syncChat(); moveTo(homeX(), groundY(false), { instant: true });
+setTimeout(() => { if (!tile) moveTo(homeX(), groundY(false), { instant: true }); }, 300); /* the dock settles after the first paint */
+/* the chat shows Hupi thinking while it works out an answer */
+const ask0 = ask; ask = q => { express('thinking', 700); ask0(q); };
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { idleAt = Date.now(); }, { passive: true }));
 })();

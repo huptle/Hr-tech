@@ -16,7 +16,8 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return out;
 }
 const since = (days: number) => { const d = new Date(dayInTz() + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - days); return d.toISOString().slice(0, 10); };
-const state = (docstatus: number, status?: string | null) => (docstatus === 0 ? "Pending" : docstatus === 2 ? "Cancelled" : status && !["Submitted", "Draft"].includes(status) ? status : "Approved");
+// "Unpaid" on an approved encashment or settlement means it waits for payroll: show it as approved (NUI-27)
+const state = (docstatus: number, status?: string | null) => (docstatus === 0 ? "Pending" : docstatus === 2 ? "Cancelled" : status && !["Submitted", "Draft", "Unpaid"].includes(status) ? status : "Approved");
 type Base = { name: string; employee: string; employee_name: string; docstatus: number };
 
 /** The documents this module may create, approve or reject, and the date field each one is sorted by. */
@@ -45,7 +46,9 @@ export async function changesData(email: string) {
     list<Base & { leave_type: string; encashment_days: number; encashment_amount: number; encashment_date: string; status: string }>("Leave Encashment", ["leave_type", "encashment_days", "encashment_amount", "encashment_date", "status"]),
     list<Base & { work_from_date: string; work_end_date: string; reason: string; leave_type: string }>("Compensatory Leave Request", ["work_from_date", "work_end_date", "reason", "leave_type"]),
     list<Base & { start_date: string; end_date: string; total_overtime_duration: number; status: string }>("Overtime Slip", ["start_date", "end_date", "total_overtime_duration", "status"]),
-    list<Base & { salary_component: string; amount: number; payroll_date: string }>("Additional Salary", ["salary_component", "amount", "payroll_date"]),
+    // NUI-27: skip the Additional Salary rows the HR backend makes itself for incentives, bonuses and encashments
+    getList<Base & { salary_component: string; amount: number; payroll_date: string }>("Additional Salary", { fields: ["name", "employee", "employee_name", "docstatus", "salary_component", "amount", "payroll_date"],
+      filters: [["docstatus", "!=", 2], ["payroll_date", ">=", from], ["ref_doctype", "is", "not set"]], orderBy: "payroll_date desc", limit: 60 }).catch(() => []),
     list<Base & { salary_component: string; incentive_amount: number; payroll_date: string }>("Employee Incentive", ["salary_component", "incentive_amount", "payroll_date"]),
     list<Base & { salary_component: string; bonus_amount: number; bonus_payment_date: string }>("Retention Bonus", ["salary_component", "bonus_amount", "bonus_payment_date"]),
     list<Base & { transaction_date: string; relieving_date: string | null; total_payable_amount: number; total_receivable_amount: number; status: string }>("Full and Final Statement", ["transaction_date", "relieving_date", "total_payable_amount", "total_receivable_amount", "status"]),
