@@ -201,6 +201,8 @@ const pendingFor = () => [
 ].length;
 const mySlip = () => S.pay && Array.isArray(S.pay.slips) ? S.pay.slips.find(s => s.emp === S.me && s.status === 'Submitted') : null;
 const nameOf = id => ((S.staff || []).find(p => p.id === id) || {}).name || id;
+/* holiday names on some holiday lists are just the weekday; show the date alone then */
+const holidayText = (d, name) => /^(mon|tues|wednes|thurs|fri|satur|sun)day$/i.test(String(name).trim()) || !name ? dayName(d) : `${name}, ${dayName(d)}`;
 const dayName = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 function brief() {
   const t = today(), items = [], add = (icon, text, run, find, note) => items.push({ icon, text, run, find, note });
@@ -233,7 +235,7 @@ function brief() {
     const bal = Object.entries(S.leaveBal || {})[0];
     if (bal) add('🏖️', `${bal[1].total - bal[1].used} ${bal[0]} days left`, () => A['leave-new'] && A['leave-new'](), '[data-act=leave-new]', 'Apply for leave from here');
     const next = Object.keys(S.holidays || {}).filter(d => d >= t).sort()[0];
-    if (next) add('🎉', `Next holiday: ${S.holidays[next]}, ${dayName(next)}`, null);
+    if (next) add('🎉', `Next holiday: ${holidayText(next, S.holidays[next])}`, null);
     const oo = S.dev && S.dev.oneonone.find(r => r.emp === S.me && r.status === 'Scheduled' && r.date >= t);
     if (oo) add('🗓️', `One-to-one on ${dayName(oo.date)}: ${oo.topic}`, () => goHash('performance/continuous-feedback-and-one-to-ones'));
   }
@@ -317,7 +319,7 @@ function command(q) {
   if (/(raise|open|new).*ticket|ask hr/.test(t) && A['ticket-new']) { reply('Opening a new HR ticket.'); closePanel(); A['ticket-new'](); return true; }
   if (/approv/.test(t) && !isEmp() && A.approvals) { reply('Here is everything waiting for you.'); closePanel(); A.approvals(); return true; }
   if (/recogni|kudos|thank/.test(t) && A['kudos-new']) { reply('Lovely! Opening the recognition form.'); closePanel(); A['kudos-new'](); return true; }
-  if (/next holiday|holiday/.test(t)) { const n = Object.keys(S.holidays || {}).filter(d => d >= today()).sort()[0]; if (n) { reply(`Next holiday: ${S.holidays[n]} on ${dayName(n)}.`); return true; } }
+  if (/next holiday|holiday/.test(t)) { const n = Object.keys(S.holidays || {}).filter(d => d >= today()).sort()[0]; if (n) { reply(`Next holiday: ${holidayText(n, S.holidays[n])}.`); return true; } }
   if (/leave (days|balance)|how many leave/.test(t) && S.leaveBal) { const b = Object.entries(S.leaveBal); if (b.length) { reply('Your leave balance:\n' + b.map(([k, v]) => `${k}: ${v.total - v.used} of ${v.total}`).join('\n')); return true; } }
   const m = t.match(/\b(?:go to|open|show)\s+(?:the\s+)?(\w+)/);
   if (m && MODULES[m[1]]) { reply(`Taking you to ${m[1]}.`); closePanel(); goHash(MODULES[m[1]]); return true; }
