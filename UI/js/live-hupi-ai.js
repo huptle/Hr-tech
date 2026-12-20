@@ -38,8 +38,10 @@ async function askModel(q) {
   } catch (e) { msg.t = 'I cannot reach the server right now. Please check your connection.'; repaint(msg, false); return; }
   if (r.status === 401) { location.replace('login.html'); return; }
   if (!r.ok) { const j = await r.json().catch(() => ({})); msg.t = j.error || 'I could not answer that right now.'; repaint(msg, false); return; }
-  let sources = [];
+  let sources = [], ticket = null;
   try { sources = JSON.parse(decodeURIComponent(r.headers.get('X-Hupi-Sources') || '%5B%5D')); } catch (e) {}
+  try { const tk = r.headers.get('X-Hupi-Ticket'); if (tk) ticket = JSON.parse(decodeURIComponent(tk)); } catch (e) {}
+  const guarded = r.headers.get('X-Hupi-Guard');
   const reader = r.body.getReader(), dec = new TextDecoder();
   let text = '', last = 0;
   try {
@@ -52,7 +54,12 @@ async function askModel(q) {
   } catch (e) { text += text ? ' …(the answer was cut off)' : 'The answer was cut off. Please ask again.'; }
   const used = [...new Map(sources.map(s => [s.policy + s.section, s])).values()];
   const cited = /section\s+\d/i.test(text) ? [] : used.filter(s => text.includes(s.section)); /* NUI-35: the answer already names its source */
-  msg.t = text.trim() + (cited.length ? '\n\nSource: ' + cited.map(s => `${s.policy}, section ${s.section}`).join('; ') : '');
+  /* NUI-41: drop odd labels the model sometimes adds after answers from records, e.g. (N/A) or (my_profile) */
+  text = text.trim().replace(/\s*\((N\/A|my_[a-z_]+|upcoming[_ ]holidays|payslips?|no relevant policy section found)\)\.?$/i, '');
+  msg.t = text + (cited.length ? '\n\nSource: ' + cited.map(s => `${s.policy}, section ${s.section}`).join('; ') : '');
+  /* NUI-41: hand-off. When Hupi can't answer (or it's a sensitive matter), offer an HR ticket with the question filled in */
+  if (ticket) msg.act = { subject: ticket.subject, category: ticket.category, description: '' };
+  else if (!guarded && /couldn'?t find|could not find|hr ticket|contact hr/i.test(text)) msg.act = { subject: q.slice(0, 140), category: '', description: `I asked Hupi: ${q}\nHupi's answer: ${text}` };
   repaint(msg, false);
 }
 

@@ -396,7 +396,8 @@ function render() {
       <div class="hp-actions">${isEmp() ? '<button type="button" class="btn sm pri" data-hp-do="punch">' + (S.clockedAt ? 'Clock out' : 'Clock in') + '</button><button type="button" class="btn sm" data-hp-do="leave-new">Apply leave</button><button type="button" class="btn sm" data-hp-do="ticket-new">Ask HR</button>'
         : '<button type="button" class="btn sm pri" data-hp-do="approvals">Approval centre</button><button type="button" class="btn sm" data-hp-do="punch">' + (S.clockedAt ? 'Clock out' : 'Clock in') + '</button><button type="button" class="btn sm" data-hp-do="kudos-new">Recognise</button>'}</div>`;
   } else if (tab === 'chat') {
-    body = `<div class="hp-chat" aria-live="polite">${(S.chat || []).slice(-30).map(m => `<div class="msg ${m.me ? 'me' : ''}">${esc(m.me ? m.t : m.t.replace(/I am HAi, your Huptle AI assistant/, `I am ${AVATARS[av]}, your Huptle buddy`))}</div>`).join('')}</div>
+    const all = S.chat || [], from = Math.max(0, all.length - 30);
+    body = `<div class="hp-chat" aria-live="polite">${all.slice(from).map((m, i) => `<div class="msg ${m.me ? 'me' : ''}">${esc(m.me ? m.t : m.t.replace(/I am HAi, your Huptle AI assistant/, `I am ${AVATARS[av]}, your Huptle buddy`))}</div>${m.act && !m.me ? `<button type="button" class="btn sm hp-ticket" data-hp-ticket="${from + i}">Raise an HR ticket</button>` : ''}`).join('')}</div>
       <div class="hp-chips">${QUICK[side()].map(q => `<button type="button" class="chip">${q}</button>`).join('')}</div>
       <form class="hp-ask"><input id="hp-q" placeholder="Ask or tell me what to do" aria-label="Ask Hupi" autocomplete="off"><button class="btn pri">Send</button></form>
       <p class="hp-note">${S.hupiAI ? 'Ask about your company\'s policies: answers come from Huptle\'s own AI and name the policy section. Quick commands like "apply leave tomorrow" also work.' : 'Try "apply leave tomorrow" or "show my payslip". Smarter answers come with the AI update.'}</p>`;
@@ -459,6 +460,7 @@ let ask = q => { q = q.trim(); if (!q) return; if (!command(q)) { if (A.ask) A.a
 panel.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.classList.contains('close')) return closePanel();
+  if (b.dataset.hpTicket) { const m = (S.chat || [])[+b.dataset.hpTicket]; closePanel(); if (A['ticket-new']) A['ticket-new'](m && m.act); return; } /* NUI-41 */
   if (b.dataset.hpTab) { tab = b.dataset.hpTab; render(); if (tab === 'chat') $('#hp-q')?.focus(); return; }
   if (b.dataset.hpItem !== undefined) {
     const it = brief()[+b.dataset.hpItem]; if (!it) return;

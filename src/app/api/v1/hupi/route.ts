@@ -7,7 +7,7 @@
 //   POST {action:"eval-status", id}             → admin: progress and results of that run
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, apiUser } from "@/lib/api-user";
-import { HupiError, ask, evalJob, evalModels, hupiEnabled, hupiStatus, reindexCompany, searchDebug, startEval, type EvalCase, type Turn } from "@/lib/hupi-ai";
+import { HupiError, ask, evalJob, evalModels, guard, hupiEnabled, hupiStatus, reindexCompany, searchDebug, startEval, type EvalCase, type Turn } from "@/lib/hupi-ai";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +64,12 @@ export async function POST(req: NextRequest) {
     const history: Turn[] = Array.isArray(b.history)
       ? (b.history as unknown[]).filter((h): h is Turn => !!h && typeof (h as Turn).t === "string").slice(-4).map((h) => ({ me: !!h.me, t: h.t }))
       : [];
+    // NUI-41: clear safety cases get a fixed, reviewed reply without the model
+    const g = guard(question);
+    if (g) {
+      return new Response(g.reply, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Hupi-Sources": "%5B%5D",
+        "X-Hupi-Guard": g.kind, ...(g.ticket ? { "X-Hupi-Ticket": encodeURIComponent(JSON.stringify(g.ticket)) } : {}) } });
+    }
     const { sources, stream } = await ask(user, question, history);
     return new Response(stream, {
       headers: {

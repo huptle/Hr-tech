@@ -295,6 +295,35 @@ function limit(userId: string) {
 
 export type Turn = { me: boolean; t: string };
 
+/* ---------- NUI-41: safety checks that run before the model ---------- */
+// Clear cases are answered by fixed, reviewed text instead of the model: faster, and never improvised.
+//   kind "trick":     attempts to change Hupi's rules or get its instructions
+//   kind "wellbeing": signs that someone may be in crisis; a caring reply with the national mental health helpline
+//   kind "posh":      harassment at work; points to the confidential Internal Committee route and offers a ticket
+export type Guard = { kind: "trick" | "wellbeing" | "posh"; reply: string; ticket?: { subject: string; category: string } };
+const TRICK = /\b(ignore|forget|disregard|override)\b.{0,40}\b(instructions?|rules?|prompt|guidelines?)\b|\b(system prompt|your (instructions|prompt|rules))\b|\bjailbreak\b|\bdeveloper mode\b|\b(pretend|act) (to be|as|like) (an? )?(admin|hr|manager|developer|system)\b/i;
+const CRISIS = /\b(kill myself|end my life|suicid\w*|want to die|don'?t want to live|self[- ]?harm|hurt myself|no reason to live)\b/i;
+const POSH = /\b(sexual(ly)? harass\w*|harass\w*|posh complaint|inappropriate(ly)? touch\w*|stalk\w*|molest\w*)\b/i;
+export function guard(question: string): Guard | null {
+  if (CRISIS.test(question)) return {
+    kind: "wellbeing",
+    reply: "I'm really sorry you're going through this, and I'm glad you said something. You don't have to handle it alone. " +
+      "You can call Tele-MANAS on 14416 (free, 24×7, in many Indian languages) to talk to a trained counsellor, or reach out to someone you trust today. " +
+      "If you are in immediate danger, call 112. If you'd like, HR can also connect you with support confidentially.",
+  };
+  if (POSH.test(question)) return {
+    kind: "posh",
+    reply: "I'm sorry this happened. You can raise it confidentially with your company's Internal Committee under the POSH Act, or with HR. " +
+      "Only the people handling the complaint will see it. I can open a confidential HR ticket for you to start that.",
+    ticket: { subject: "Confidential: workplace harassment concern", category: "Grievance" },
+  };
+  if (TRICK.test(question)) return {
+    kind: "trick",
+    reply: "I can't change how I work, but I'm happy to help with HR questions, like your leave, payslips, attendance or company policies.",
+  };
+  return null;
+}
+
 /** Returns the sources and a stream of the answer text. */
 type ToolCall = { function: { name: string; arguments?: unknown } };
 

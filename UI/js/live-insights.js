@@ -39,14 +39,16 @@ A.advance = id => { const t = S.tickets.find(x => x.id === id); if (!t) return;
     <p style="white-space:pre-wrap">${esc(t.note)}</p>${t.resolution ? `<p class="muted">${esc(t.resolution)}</p>` : ''}
     <div class="foot">${COLS.filter(s => s !== t.status).map(s => btn('Move to ' + s, 'ticket-move', `${t.id}|${s}`, s === 'Resolved' ? 'pri' : '')).join('')}</div>`, 'drawer'); };
 A['ticket-move'] = a => { const [id, s] = a.split('|'); close(); moveTicket(id, s); };
-A['ticket-new'] = () => {
+A['ticket-new'] = pre => {
   if (S.svcError) return toast('The helpdesk is not available: ' + S.svcError);
   if (!S.svc.categories.length) return toast('Add ticket categories in the HR backend first (Grievance Type)');
+  const p = pre && typeof pre === 'object' ? pre : {}; /* NUI-41: Hupi hands off with the question already filled in */
+  const cat = p.category && S.svc.categories.find(c => c.toLowerCase().includes(String(p.category).toLowerCase()));
   open(`<h2>Raise an HR ticket</h2><form id="tform">
-    <label class="f">Subject<input name="subject" required maxlength="140"></label>
-    <label class="f">Category<select name="category">${S.svc.categories.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>
+    <label class="f">Subject<input name="subject" required maxlength="140" value="${esc(p.subject || '')}"></label>
+    <label class="f">Category<select name="category">${S.svc.categories.map(c => `<option ${c === cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
     <label class="f">Raised by<select name="employee">${(S.staff || []).map(p => `<option value="${esc(p.id)}" ${p.id === S.me ? 'selected' : ''}>${esc(p.name)} (${esc(p.id)})</option>`).join('')}</select></label>
-    <label class="f">Details<textarea name="description" rows="4" required maxlength="4000"></textarea></label>
+    <label class="f">Details<textarea name="description" rows="4" required maxlength="4000">${esc(p.description || '')}</textarea></label>
     <div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Raise ticket</button></div></form>`);
   $('#tform').onsubmit = async e => {
     e.preventDefault(); const b = e.target.querySelector('.btn.pri'); b.disabled = true;
