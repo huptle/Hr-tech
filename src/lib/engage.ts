@@ -4,6 +4,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { CurrentUser } from "@/lib/auth";
+import { queueIndex } from "@/lib/hupi-ai";
 
 export class EngageError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -29,7 +30,7 @@ export async function engageData(me: Me) {
     prisma.hrPolicy.findMany({
       where: { company, OR: [{ status: "Published" }, { createdById: me.id }, ...(me.isAdmin ? [{ status: { in: ["Draft", "Retired"] } }] : [])] },
       orderBy: [{ kind: "asc" }, { title: "asc" }],
-      select: { id: true, title: true, kind: true, version: true, summary: true, body: true, fileName: true, status: true, createdById: true, updatedByName: true, updatedAt: true, acks: { select: { userId: true, version: true } } },
+      select: { id: true, title: true, kind: true, version: true, summary: true, body: true, fileName: true, status: true, createdById: true, updatedByName: true, updatedAt: true, aiStatus: true, aiNote: true, acks: { select: { userId: true, version: true } } },
     }),
     people(company),
   ]);
@@ -67,6 +68,7 @@ export async function engageData(me: Me) {
       acked: p.acks.some((a) => a.userId === me.id && a.version === p.version),
       ackCount: new Set(p.acks.filter((a) => a.version === p.version).map((a) => a.userId)).size,
       mine: owns(me, p.createdById),
+      ai: p.aiStatus, aiNote: p.aiNote, // NUI-32: is Hupi able to answer from it?
     })),
   };
 }
@@ -147,11 +149,16 @@ type PolicyInput = { title: string; kind: "Policy" | "SOP"; version: string; sum
 export async function savePolicy(me: Me, id: string | null, input: PolicyInput) {
   const file = input.file ? { fileName: input.file.name, fileType: FILE_TYPES[input.file.name.split(".").pop()!.toLowerCase()], fileData: new Uint8Array(input.file.data) } : {};
   const data = { title: input.title, kind: input.kind, version: input.version || "1.0", summary: input.summary, body: input.body, status: input.draft ? "Draft" : "Published", updatedByName: me.name, ...file };
-  if (!id) return (await prisma.hrPolicy.create({ data: { ...data, company: me.company, createdById: me.id } })).id;
+  if (!id) {
+    const created = (await prisma.hrPolicy.create({ data: { ...data, company: me.company, createdById: me.id } })).id;
+    queueIndex(created); // NUI-32: Hupi re-reads the policy in the background
+    return created;
+  }
   const p = await prisma.hrPolicy.findFirst({ where: { id, company: me.company }, select: { createdById: true } });
   if (!p) throw new EngageError("Document not found.", 404);
   if (!owns(me, p.createdById)) throw new EngageError("Only the author or an admin can change this document.", 403);
   await prisma.hrPolicy.update({ where: { id }, data });
+  queueIndex(id); // NUI-32
   return id;
 }
 export async function retirePolicy(me: Me, id: string) {
@@ -159,6 +166,7 @@ export async function retirePolicy(me: Me, id: string) {
   if (!p) throw new EngageError("Document not found.", 404);
   if (!owns(me, p.createdById)) throw new EngageError("Only the author or an admin can retire this document.", 403);
   await prisma.hrPolicy.update({ where: { id }, data: { status: "Retired" } });
+  queueIndex(id); // NUI-32: removes it from Hupi's search
 }
 export async function ackPolicy(me: Me, id: string) {
   const p = await prisma.hrPolicy.findFirst({ where: { id, company: me.company, status: "Published" }, select: { version: true } });

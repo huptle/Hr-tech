@@ -346,8 +346,30 @@ model HrPolicy {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
   acks          HrPolicyAck[]
+  // NUI-32: Hupi's search index for this document (Ready | Indexing | Failed | No text)
+  aiStatus      String          @default("")
+  aiNote        String          @default("")
+  aiIndexedAt   DateTime?
+  chunks        HrPolicyChunk[]
 
   @@index([company])
+}
+
+// NUI-32: one searchable piece of a policy for Hupi (a numbered clause, a table row or a paragraph).
+// Always stored with its company; every search filters on it first.
+model HrPolicyChunk {
+  id        String   @id @default(cuid())
+  company   String
+  policyId  String
+  section   String // what Hupi cites, e.g. "3.2"
+  text      String // the clause itself, with its section title in front
+  questions String   @default("") // example questions this clause answers, written at indexing
+  vector    Float[] // meaning of text + questions (granite-embedding, 384 numbers)
+  createdAt DateTime @default(now())
+  policy    HrPolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
+  @@index([company])
+  @@index([policyId])
 }
 
 model HrPolicyAck {
