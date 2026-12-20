@@ -34,10 +34,23 @@ const HELD = {
   envelope: '<rect x="140" y="112" width="38" height="27" rx="4" fill="#fff" stroke="#c9d6cf" stroke-width="2"/><path d="M141 114l18 13 18-13" stroke="#9cc7b6" stroke-width="2.5" fill="none"/><circle cx="170" cy="112" r="6" fill="#e5484d"/>',
   balloon: '<path d="M160 150q-4-30 4-52" stroke="#9aa3b5" stroke-width="1.5" fill="none"/><ellipse cx="166" cy="78" rx="15" ry="19" fill="#ff7a93"/><path d="M162 96l4 5 4-5z" fill="#e5627c"/><ellipse cx="161" cy="71" rx="4" ry="6" fill="#fff" opacity=".45"/>',
   book: '<path d="M134 120l20-6 20 6v26l-20-6-20 6z" fill="#7fb3ff"/><path d="M154 114v26" stroke="#4a7fd0" stroke-width="2"/><path d="M139 126l11-3M139 132l11-3M159 123l11 3M159 129l11 3" stroke="#fff" stroke-width="1.6" opacity=".8"/>',
+  /* NUI-34: weather and festival items */
+  umbrella: '<path d="M160 152v-56" stroke="#5c6b80" stroke-width="3"/><path d="M130 98q30-40 60 0q-7.5-6-15 0q-7.5-6-15 0q-7.5-6-15 0q-7.5-6-15 0z" fill="#38bdf8"/><path d="M160 58v-4" stroke="#5c6b80" stroke-width="3"/><path d="M160 152q0 8-7 8" stroke="#5c6b80" stroke-width="3" fill="none"/>',
+  cooldrink: '<rect x="148" y="110" width="22" height="30" rx="4" fill="#e0f2fe" stroke="#9ec5e8" stroke-width="2"/><rect x="150" y="121" width="18" height="17" rx="3" fill="#fb923c"/><path d="M162 112l6-16" stroke="#e63946" stroke-width="3"/><rect x="152" y="114" width="6" height="6" rx="1.5" fill="#fff" opacity=".8"/>',
+  diya: '<path d="M138 134q22 16 44 0z" fill="#b45309"/><path d="M143 134q17 7 34 0" fill="#f59e0b"/><path class="steam" d="M160 130q-6-10 0-20q6 10 0 20z" fill="#fbbf24"/>',
+  lantern: '<path d="M160 96v8" stroke="#8d6e63" stroke-width="2"/><path d="M150 104h20l4 10-4 24h-20l-4-24z" fill="#f59e0b" stroke="#b45309" stroke-width="2"/><ellipse cx="160" cy="123" rx="5" ry="8" fill="#fff3c4"/><path d="M152 140h16" stroke="#b45309" stroke-width="3"/>',
+  flag: '<path d="M150 158v-64" stroke="#6b5b4b" stroke-width="2.5" stroke-linecap="round"/><rect x="151" y="94" width="30" height="7" fill="#FF9933"/><rect x="151" y="101" width="30" height="7" fill="#fff"/><rect x="151" y="108" width="30" height="7" fill="#138808"/><circle cx="166" cy="104.5" r="2.6" fill="none" stroke="#000080" stroke-width="1"/>',
+  kite: '<path d="M150 150q6-22 14-42" stroke="#94a3b8" stroke-width="1.2" fill="none"/><path d="M164 70l15 18-15 18-15-18z" fill="#ef4444"/><path d="M164 70v36M149 88h30" stroke="#fff" stroke-width="1.2"/><path d="M164 106l-3 8h6z" fill="#facc15"/>',
+  pichkari: '<rect x="140" y="116" width="32" height="11" rx="4" fill="#8b5cf6"/><rect x="170" y="119" width="11" height="4" fill="#ec4899"/><rect x="145" y="127" width="7" height="13" rx="2" fill="#06b6d4"/><circle cx="187" cy="118" r="2.6" fill="#ec4899"/><circle cx="185" cy="111" r="2" fill="#facc15"/><circle cx="189" cy="125" r="1.8" fill="#22c55e"/>',
 };
 const HATS = {
   santa: '<path d="M52 50q43-40 86 0z" fill="#e5484d"/><path d="M96 14q40 4 46 34" stroke="#e5484d" stroke-width="12" fill="none" stroke-linecap="round"/><circle cx="144" cy="50" r="8" fill="#fff"/><rect x="48" y="44" width="94" height="12" rx="6" fill="#fff"/>',
   party: '<path d="M78 46l17-40 17 40z" fill="#7fb3ff"/><path d="M84 32l22 0M88 22l14 0" stroke="#ffd27a" stroke-width="4"/><circle cx="95" cy="6" r="5" fill="#ff9eb5"/>',
+  /* NUI-34 */
+  sunhat: '<ellipse cx="95" cy="50" rx="60" ry="9" fill="#e9c46a"/><path d="M62 50q33-40 66 0z" fill="#f4d58d"/><rect x="64" y="40" width="62" height="7" rx="3" fill="#e76f51"/>',
+  hood: '<path d="M42 66q53-74 106 0q-6-30-53-34q-47 4-53 34z" fill="#facc15"/><path d="M42 66q-2 8 4 12M148 66q2 8-4 12" stroke="#eab308" stroke-width="5" fill="none" stroke-linecap="round"/>',
+  beanie: '<path d="M56 52q39-44 78 0z" fill="#6366f1"/><rect x="52" y="45" width="86" height="11" rx="5.5" fill="#4338ca"/><path d="M70 30h50M64 40h62" stroke="#a5b4fc" stroke-width="3" stroke-dasharray="4 4"/><circle cx="95" cy="10" r="8" fill="#f472b6"/>',
+  feather: '<path d="M100 48q6-26 22-40" stroke="#0f766e" stroke-width="3" fill="none"/><ellipse cx="123" cy="10" rx="7" ry="11" fill="#0f766e"/><ellipse cx="123" cy="11" rx="3.6" ry="5.5" fill="#1e3a8a"/><circle cx="123" cy="11" r="1.8" fill="#facc15"/>',
 };
 /* NUI-27: real expressions. Faces: happy, joy, surprised, thinking, worried, love, wink, sleepy, relaxed, cool */
 const HEART = (cx, cy) => `<path d="M${cx} ${cy + 6}l-7.5-7.5a4.6 4.6 0 0 1 7.5-5.5a4.6 4.6 0 0 1 7.5 5.5z" fill="#ff4f7b"/>`;
@@ -109,7 +122,11 @@ function mood() {
   if (store.get('season', 'on') !== 'on') return {};
   const d = new Date(), m = d.getMonth() + 1, day = d.getDate(), h = d.getHours();
   const birthday = S.eng && (S.eng.celebrate || []).some(c => c.inDays === 0);
-  return { hat: m === 12 && day >= 15 ? 'santa' : m === 1 && day <= 3 ? 'party' : birthday ? 'party' : '', cool: d.getDay() === 5 && h >= 15, sleepy: h >= 21 || h < 6, balloon: birthday };
+  /* NUI-34: a festival outfit first, otherwise clothes for the local season (sun hat, raincoat, woolly hat) */
+  const fest = HX.festive && HX.festive.today(), wx = !fest && HX.festive ? HX.festive.weather() : null;
+  const hat = birthday ? 'party' : fest ? fest.hat || '' : (wx && wx.hat) || (m === 12 && day >= 20 && day <= 26 ? 'santa' : m === 1 && day <= 2 ? 'party' : '');
+  const held = birthday ? '' : (fest && fest.held) || (wx && wx.held) || '';
+  return { hat, held, cool: (d.getDay() === 5 && h >= 15) || !!(wx && wx.cool), sleepy: h >= 21 || h < 6, balloon: birthday };
 }
 
 /* ---------- elements ---------- */
@@ -127,7 +144,7 @@ function setPose(h = held) {
   held = h;
   const md = mood(), emp = isEmp(), av = avatar();
   const f = face || (md.sleepy && h !== 'envelope' ? 'sleepy' : root.classList.contains('sit') && base === 'happy' ? 'relaxed' : (md.cool || h === 'coffee-shades') && base === 'happy' ? 'cool' : base);
-  const o = { held: md.balloon && h !== 'envelope' ? 'balloon' : h === 'coffee-shades' ? 'coffee' : root.classList.contains('sit') && h === 'tea' && base === 'happy' ? 'book' : h, hat: md.hat, face: f };
+  const o = { held: md.balloon && h !== 'envelope' ? 'balloon' : md.held && (h === 'clipboard' || h === 'coffee') ? md.held : h === 'coffee-shades' ? 'coffee' : root.classList.contains('sit') && h === 'tea' && base === 'happy' ? 'book' : h, hat: md.hat, face: f };
   const key = [av, emp, o.held, o.hat, o.face].join('|');
   if (key === pose) return;
   pose = key; fig.innerHTML = draw(av, emp, o);
@@ -355,7 +372,7 @@ function brief() {
 
 /* ---------- the panel: today, chat, settings ---------- */
 let tab = 'today';
-const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+const greet = () => { const f = HX.festive && HX.festive.greeting(); if (f) return f; /* NUI-34: "Happy Pongal" on the day */ const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 function placePanel() {
   const w = Math.min(360, innerWidth - 24);
   panel.style.width = w + 'px';
@@ -387,7 +404,8 @@ function render() {
     body = `<div class="hp-set"><b>Choose your buddy</b><div class="hp-avs">${Object.keys(AVATARS).map(k => `<button type="button" data-hp-av="${k}" class="${k === av ? 'on' : ''}" aria-pressed="${k === av}">${draw(k, isEmp(), { held: isEmp() ? 'coffee' : 'clipboard' })}<span>${AVATARS[k]}</span></button>`).join('')}</div>
       <p class="hp-note">Saved for the ${isEmp() ? 'employee' : 'HR'} view on this device.</p>
       <label><input type="checkbox" data-hp-opt="roam" ${store.get('roam', 'on') === 'on' ? 'checked' : ''}> Stroll around the screen</label>
-      <label><input type="checkbox" data-hp-opt="season" ${store.get('season', 'on') === 'on' ? 'checked' : ''}> Seasonal looks (hats, sunglasses on Friday)</label>
+      <label><input type="checkbox" data-hp-opt="season" ${store.get('season', 'on') === 'on' ? 'checked' : ''}> Festival and weather looks (festival decorations, outfits for the local season)</label>
+      ${HX.festive ? `<label class="hp-zone">Weather where I work<select data-hp-sel="zone"><option value="auto">${HX.festive.myLocation() ? 'From my HR record: ' + esc(HX.festive.myLocation()) : 'From my HR record'}</option>${HX.festive.zones().map(([k, l]) => `<option value="${k}" ${store.get('zone', 'auto') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}
       <label><input type="checkbox" data-hp-opt="brief" ${store.get('brief', 'on') === 'on' ? 'checked' : ''}> Show the briefing when I open Huptle each day</label>
       <div class="hp-actions"><button type="button" class="btn sm" data-hp-do="hide">Hide ${AVATARS[av]}</button></div></div>`;
   }
@@ -452,7 +470,12 @@ panel.addEventListener('click', e => {
   if (b.dataset.hpDo) { const a = b.dataset.hpDo; closePanel(); if (A[a]) A[a](); return; }
   if (b.classList.contains('chip')) ask(b.textContent);
 });
-panel.addEventListener('change', e => { const o = e.target.dataset.hpOpt; if (o) { store.set(o, e.target.checked ? 'on' : 'off'); if (o === 'season') { pose = ''; setPose(); } } });
+panel.addEventListener('change', e => {
+  const o = e.target.dataset.hpOpt; if (o) { store.set(o, e.target.checked ? 'on' : 'off'); if (o === 'season') { pose = ''; setPose(); if (HX.festive) HX.festive.refresh(); } }
+  const z = e.target.dataset.hpSel; if (z) { store.set(z, e.target.value); pose = ''; setPose(); } /* NUI-34: the city for weather outfits */
+});
+/* NUI-34: festival day or season found (after the holiday list loads): change clothes */
+document.addEventListener('hupi:look', () => { pose = ''; setPose(); });
 panel.addEventListener('submit', e => { e.preventDefault(); const i = $('#hp-q'); const q = i.value; i.value = ''; ask(q); setTimeout(() => $('#hp-q')?.focus(), 0); });
 
 /* the HAi tips elsewhere in the app open Hupi's chat instead */

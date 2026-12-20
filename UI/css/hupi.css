@@ -130,3 +130,6 @@ body.hupi-chat #botbtn,body.hupi-chat #bot,body.hupi-chat #haitip{display:none!i
 [data-theme=dark] #hupi-panel header{background:linear-gradient(135deg,#26355e,#38477d)}
 [data-theme=dark] #hupi-panel.emp header{background:linear-gradient(135deg,#1b4d3b,#24684f)}
 @media (prefers-reduced-motion: reduce){#hupi .pose,#hupi .leg,#hupi .steam,#hupi .think circle,#hupi .hp-float{animation:none!important;transition:none!important}}
+/* NUI-34: weather location picker in settings */
+#hupi-panel .hp-set label.hp-zone{flex-direction:column;align-items:stretch;gap:4px}
+#hupi-panel .hp-set label.hp-zone select{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line,#d6dbe6);background:var(--surface,#fff);color:inherit}
