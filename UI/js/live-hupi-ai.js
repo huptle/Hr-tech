@@ -51,7 +51,7 @@ async function askModel(q) {
     }
   } catch (e) { text += text ? ' …(the answer was cut off)' : 'The answer was cut off. Please ask again.'; }
   const used = [...new Map(sources.map(s => [s.policy + s.section, s])).values()];
-  const cited = used.filter(s => text.includes(s.section));
+  const cited = /section\s+\d/i.test(text) ? [] : used.filter(s => text.includes(s.section)); /* NUI-35: the answer already names its source */
   msg.t = text.trim() + (cited.length ? '\n\nSource: ' + cited.map(s => `${s.policy}, section ${s.section}`).join('; ') : '');
   repaint(msg, false);
 }
