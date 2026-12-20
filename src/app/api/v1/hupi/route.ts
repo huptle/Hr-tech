@@ -3,9 +3,11 @@
 //   POST {question, history} → streams the answer as plain text; the sources are in the X-Hupi-Sources header
 //   POST {action:"reindex"}  → admin: index the company's published policies that are not ready yet
 //   POST {action:"search", question} → admin: which policy sections the search finds for a question, and why (NUI-33)
+//   POST {action:"eval", model, variant, cases} → admin: run test questions with a model and prompt variant (NUI-37)
+//   POST {action:"eval-status", id}             → admin: progress and results of that run
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, apiUser } from "@/lib/api-user";
-import { HupiError, ask, hupiEnabled, hupiStatus, reindexCompany, searchDebug, type Turn } from "@/lib/hupi-ai";
+import { HupiError, ask, evalJob, evalModels, hupiEnabled, hupiStatus, reindexCompany, searchDebug, startEval, type EvalCase, type Turn } from "@/lib/hupi-ai";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +36,21 @@ export async function POST(req: NextRequest) {
     if (b.action === "reindex") {
       if (!user.isAdmin) return apiError("Only an admin can do this.", 403);
       return NextResponse.json({ queued: await reindexCompany(user, b.all === true) });
+    }
+    if (b.action === "eval" || b.action === "eval-status") {
+      if (!user.isAdmin) return apiError("Only an admin can do this.", 403);
+      if (b.action === "eval-status") {
+        const job = evalJob(typeof b.id === "string" ? b.id : "");
+        return job ? NextResponse.json(job) : apiError("No such test run (runs are kept until the app restarts).", 404);
+      }
+      const str = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+      const cases: EvalCase[] = (Array.isArray(b.cases) ? (b.cases as Record<string, unknown>[]) : []).slice(0, 60)
+        .map((c, i) => ({ id: str(c.id, 20) || String(i + 1), question: str(c.question, 500), expected: str(c.expected, 40), include: str(c.include, 200) }))
+        .filter((c) => c.question);
+      if (!cases.length) return apiError("Send at least one test question.");
+      const model = str(b.model, 60) || evalModels()[0];
+      const variant = b.variant === "examples" ? "examples" : "rules";
+      return NextResponse.json({ id: startEval(user, model, variant, cases), models: evalModels() });
     }
     if (b.action === "search") {
       if (!user.isAdmin) return apiError("Only an admin can do this.", 403);
