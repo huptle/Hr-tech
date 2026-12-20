@@ -11,9 +11,11 @@ if [ -z "${AUTH_SECRET:-}" ] || [ "${#AUTH_SECRET}" -lt 16 ]; then
 fi
 
 echo "[entrypoint] Applying Prisma schema..."
-# --accept-data-loss: required for non-interactive deploy when adding constraints/columns.
-prisma db push --skip-generate --accept-data-loss || {
-  echo "[entrypoint] prisma db push failed (check for duplicate Candidate jobId+email rows)" >&2
+# NUI-30: no --accept-data-loss. A schema change that would drop a column or table with data now stops
+# the start with a clear message, instead of silently deleting data. Such a change needs a planned migration.
+prisma db push --skip-generate || {
+  echo "[entrypoint] prisma db push refused or failed. If it says data would be lost, the schema change" >&2
+  echo "[entrypoint] needs a planned migration (back up first). Nothing was changed in the database." >&2
   exit 1
 }
 

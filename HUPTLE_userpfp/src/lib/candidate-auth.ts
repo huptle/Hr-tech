@@ -26,12 +26,22 @@ function base64UrlDecode(str: string): Buffer {
 }
 
 function getAuthSecret(): string {
-  return (
+  const secret =
     process.env.AUTH_SECRET?.trim() ||
     process.env.CANDIDATE_SYNC_SECRET?.trim() ||
-    process.env.MENTORLEE_SSO_SECRET?.trim() ||
-    "huptle_candidate_auth_secret_dev_2026"
-  );
+    process.env.MENTORLEE_SSO_SECRET?.trim();
+  if (secret) return secret;
+  // NUI-30: a fixed fallback secret lets anyone sign a session for any email. Only allowed outside production.
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET (or CANDIDATE_SYNC_SECRET) must be set for candidate sign-in.");
+  }
+  return "huptle_candidate_auth_secret_dev_only";
+}
+
+function sameSecret(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
 /**
@@ -108,7 +118,7 @@ export function getAuthenticatedCandidateEmail(req: Request): string | null {
   // 1. Check internal server sync key (for HR Portal to sync candidate data)
   const internalSecret = req.headers.get("x-internal-secret")?.trim() || req.headers.get("x-partner-key")?.trim();
   const expectedSecret = process.env.CANDIDATE_SYNC_SECRET?.trim() || process.env.AUTH_SECRET?.trim();
-  if (internalSecret && expectedSecret && internalSecret === expectedSecret) {
+  if (internalSecret && expectedSecret && sameSecret(internalSecret, expectedSecret)) {
     const url = new URL(req.url);
     const queryEmail = url.searchParams.get("email")?.trim().toLowerCase();
     if (queryEmail) return queryEmail;
@@ -132,19 +142,8 @@ export function getAuthenticatedCandidateEmail(req: Request): string | null {
     if (verified) return verified.email;
   }
 
-  // 3b. Check huptle_partner_session (Mentorlee SSO)
-  const partnerSessionRaw = cookies["huptle_partner_session"];
-  if (partnerSessionRaw) {
-    try {
-      const decoded = decodeURIComponent(partnerSessionRaw);
-      const parsed = JSON.parse(decoded);
-      if (parsed.email && typeof parsed.email === "string") {
-        return parsed.email.trim().toLowerCase();
-      }
-    } catch {
-      // Ignore malformed partner cookie
-    }
-  }
+  // NUI-30: the old huptle_partner_session cookie was plain JSON, so anyone could write any email into it.
+  // It is no longer trusted. Partner sign-in now issues the signed huptle_candidate_session above.
 
   return null;
 }

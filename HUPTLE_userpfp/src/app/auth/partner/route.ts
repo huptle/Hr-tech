@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyPartnerToken } from "@/lib/partner-auth";
 import { createProfile } from "@/server/services/profile.service";
+import { generateCandidateToken } from "@/lib/candidate-auth";
 
 export const runtime = "nodejs";
 
@@ -56,13 +57,15 @@ export async function GET(req: NextRequest) {
       maxAge: 60 * 60 * 24 * 30, // 30 days
     });
 
-    response.cookies.set("huptle_partner_session", JSON.stringify({ email, sub: payload.sub, iss: payload.iss || "mentorlee" }), {
+    // NUI-30: signed session cookie (the old unsigned huptle_partner_session is no longer trusted)
+    response.cookies.set("huptle_candidate_session", generateCandidateToken(email), {
       path: "/",
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       maxAge: 60 * 60 * 24 * 30,
     });
+    response.cookies.delete("huptle_partner_session");
 
     return response;
   } catch (err: unknown) {

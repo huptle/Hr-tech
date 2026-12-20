@@ -119,10 +119,15 @@ export async function sendCandidateOtp(email: string): Promise<{ success: boolea
     }
   }
 
-  console.log(`[AUTH-OTP] Generated OTP for ${normalizedEmail}: ${otp} (SMTP Sent: ${emailDispatched})`);
-
-  // In development / test environment, return testOtp so automated suites can verify
-  const isDevOrTest = process.env.NODE_ENV !== "production" || !transporter;
+  // NUI-30: never print or return the code in production. Before, a server without SMTP returned the code
+  // to the caller, so anyone could sign in as any email.
+  const isDevOrTest = process.env.NODE_ENV !== "production";
+  if (isDevOrTest) {
+    console.log(`[AUTH-OTP] Generated OTP for ${normalizedEmail}: ${otp} (SMTP Sent: ${emailDispatched})`);
+  } else if (!emailDispatched) {
+    console.error(`[AUTH-OTP] Could not email the sign-in code (SMTP not configured or failed).`);
+    return { success: false, message: "We couldn't send the code right now. Please try again in a few minutes." };
+  }
 
   return {
     success: true,

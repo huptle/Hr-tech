@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import { saveResume } from "@/lib/storage";
 import { ResumeDataSchema, type ResumeData } from "./resume.types";
 import { createProfile } from "./profile.service";
@@ -52,7 +53,9 @@ export async function parseAndUploadResume(
   file: File,
 ): Promise<{ parsedData: ResumeData; resumeUrl: string }> {
   const fileExt = file.name.split(".").pop() || "pdf";
-  const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+  // NUI-30: unguessable file name (the old one was a timestamp plus a few random letters)
+  const safeExt = /^[a-z0-9]{1,5}$/i.test(fileExt) ? fileExt.toLowerCase() : "pdf";
+  const fileName = `${randomBytes(16).toString("hex")}.${safeExt}`;
 
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);

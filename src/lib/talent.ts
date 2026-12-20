@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { logActivity } from "@/lib/activity";
 import { DEFAULT_SCREENING_QUESTIONS } from "@/lib/default-screening-questions";
 import { candidateWhereOwned, jobWhereOwned, type HrScope } from "@/lib/hr-scope";
+import { signResumeUrl } from "@/lib/resume-link";
 
 export class TalentError extends Error {
   constructor(message: string, public status = 400) {
@@ -90,7 +91,7 @@ export async function candidateDetail(id: string, scope: HrScope) {
     id: c.id, name: c.name, email: c.email, phone: c.phone || "", location: c.location, role: c.job.title, source: SOURCE[c.source] || c.source,
     journey: c.journey, stage: stageOf(c.journey), score: c.rankScore == null ? null : Math.round(c.rankScore),
     resumeNotes: c.resumeNotes, aiSummary: c.aiSummary, joiningAvailability: c.joiningAvailability,
-    resumeUrl: /^https:\/\//.test(c.resumeUrl) ? c.resumeUrl : "",
+    resumeUrl: /^https:\/\//.test(c.resumeUrl) ? signResumeUrl(c.resumeUrl) : "", // NUI-30: signed, short-lived link
     interviews: c.bookedSlots.map((s) => ({ id: s.id, start: s.startsAt.toISOString(), end: s.endsAt.toISOString(), mode: s.mode })),
     activity: c.activities.map((a) => ({ what: a.what, at: a.createdAt.toISOString(), tag: a.tag })),
   };
