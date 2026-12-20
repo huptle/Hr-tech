@@ -44,7 +44,7 @@ export async function employeeForEmail(email: string): Promise<{ name: string; c
   return null;
 }
 
-async function holidays(holidayList: string | null): Promise<Record<string, string>> {
+export async function holidays(holidayList: string | null): Promise<Record<string, string>> {
   let list = holidayList;
   if (!list) {
     const preferred = process.env.HRMS_DEFAULT_COMPANY?.trim() || (await listCompanies())[0]?.name;
@@ -57,7 +57,7 @@ async function holidays(holidayList: string | null): Promise<Record<string, stri
   return out;
 }
 
-async function balance(employee: string): Promise<UiBalance> {
+export async function balance(employee: string): Promise<UiBalance> {
   const r = await callGet<{ leave_allocation?: Record<string, { total_leaves: number; remaining_leaves: number; leaves_pending_approval: number }> }>(
     `${METHOD}.get_leave_details`, { employee, date: iso(new Date()) });
   const out: UiBalance = {};
