@@ -322,6 +322,37 @@ function limit(userId: string) {
 
 export type Turn = { me: boolean; t: string };
 
+/* ---------- NUI-44: broad questions get an overview, not a search ---------- */
+// "What are the HR policies?" or "what can you do?" names no topic, so a search returns random sections and the model
+// answers vaguely. Instead Hupi lists what it can answer from: the company's own policies with their topics, the HR
+// guide's topics, and the employee's own records. Built from the index, without the model, so it is instant.
+const TOPIC = /\b(leave|casual|sick|earned|holiday|notice|probation|posh|harass|pf|provident|esi|gratuity|salary|pay|bonus|tax|form ?16|maternity|paternity|wfh|work from home|remote|attendance|punch|overtime|comp.?off|encash|settlement|resign|exit|travel|expense|reimburs|insurance|grade|appraisal|promotion)\w*/i;
+const BROAD = /\b(polic(y|ies)|rules|guidelines|hr guide|handbook)\b|\bwhat (can|do) you (do|know|help)|\bhow can you help\b|^\s*(help|hi|hello|hey)\W*$/i;
+export const isOverview = (q: string) => BROAD.test(q) && !TOPIC.test(q) && q.trim().split(/\s+/).length <= 10;
+
+export async function overview(me: Me): Promise<string> {
+  const rows = await prisma.hrPolicyChunk.findMany({
+    where: { company: { in: [me.company, GUIDE_COMPANY] }, policy: { company: { in: [me.company, GUIDE_COMPANY] }, status: "Published" } },
+    select: { company: true, text: true, policy: { select: { title: true } } },
+  });
+  const byPolicy = new Map<string, { guide: boolean; topics: Set<string> }>();
+  for (const r of rows) {
+    const t = byPolicy.get(r.policy.title) || { guide: r.company === GUIDE_COMPANY, topics: new Set<string>() };
+    const m = r.text.match(/ - Section \d+ ([^.]+)\./);
+    if (m) t.topics.add(m[1].trim());
+    byPolicy.set(r.policy.title, t);
+  }
+  const own = [...byPolicy].filter(([, v]) => !v.guide);
+  const guide = [...byPolicy].filter(([, v]) => v.guide).flatMap(([, v]) => [...v.topics]);
+  const lines = [own.length
+    ? `Your company's policies I can answer from: ${own.map(([title, v]) => `${title}${v.topics.size ? ` (${[...v.topics].join(", ")})` : ""}`).join("; ")}.`
+    : "Your company hasn't published any policies in Huptle yet, so I can't answer company-specific rules."];
+  if (guide.length) lines.push(`I can also explain general Indian HR rules: ${[...new Set(guide)].join(", ")}.`);
+  lines.push("And I can look up your own leave balance, leave requests, payslips, attendance, holidays and profile.");
+  lines.push('Try: "How many casual leaves do I get?", "What is POSH?" or "Show my last payslip".');
+  return lines.join("\n");
+}
+
 /* ---------- NUI-41: safety checks that run before the model ---------- */
 // Clear cases are answered by fixed, reviewed text instead of the model: faster, and never improvised.
 //   kind "trick":     attempts to change Hupi's rules or get its instructions

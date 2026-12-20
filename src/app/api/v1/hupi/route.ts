@@ -7,7 +7,7 @@
 //   POST {action:"eval-status", id}             → admin: progress and results of that run
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, apiUser } from "@/lib/api-user";
-import { HupiError, ask, evalJob, evalModels, guard, hupiEnabled, hupiStatus, reindexCompany, searchDebug, startEval, type EvalCase, type Turn } from "@/lib/hupi-ai";
+import { HupiError, ask, evalJob, evalModels, guard, isOverview, overview, hupiEnabled, hupiStatus, reindexCompany, searchDebug, startEval, type EvalCase, type Turn } from "@/lib/hupi-ai";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +69,10 @@ export async function POST(req: NextRequest) {
     if (g) {
       return new Response(g.reply, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Hupi-Sources": "%5B%5D",
         "X-Hupi-Guard": g.kind, ...(g.ticket ? { "X-Hupi-Ticket": encodeURIComponent(JSON.stringify(g.ticket)) } : {}) } });
+    }
+    // NUI-44: a broad question ("what are the HR policies?") gets an overview of what Hupi can answer from
+    if (isOverview(question)) {
+      return new Response(await overview(user), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Hupi-Sources": "%5B%5D", "X-Hupi-Guard": "overview" } });
     }
     const { sources, stream } = await ask(user, question, history);
     return new Response(stream, {
