@@ -133,11 +133,13 @@ async function indexPolicy(policyId: string) {
     const chunks = chunkPolicy(text, p.title);
     const rows: { section: string; text: string; questions: string }[] = [];
     for (const c of chunks) {
-      // example questions make plain employee wording ("two weeks off") match formal policy wording
+      // example questions make plain employee wording ("two weeks off") match formal policy wording.
+      // NUI-43: each one waits its turn in the same queue as employees' questions, so indexing never makes Hupi slow.
+      await slot(true);
       const q = await complete(
         "You write short questions an employee might ask that the given policy text answers. Write exactly 3 questions, one per line, no numbering, no answers.",
         c.text, 90,
-      ).catch(() => "");
+      ).catch(() => "").finally(release);
       rows.push({ ...c, questions: q.split("\n").map((s) => s.replace(/^[-*\d.)\s]+/, "").trim()).filter(Boolean).slice(0, 3).join("\n") });
     }
     const vectors = await embed(rows.map((r) => `${r.text}\n${r.questions}`));
@@ -273,7 +275,7 @@ const RULES = (company: string, name: string) => [
   `You are Hupi, the HR assistant for employees of ${company || "this company"} on the Huptle platform, talking to ${name}.`,
   "Answer briefly in plain English: 1 to 3 short sentences, or up to 5 short numbered points if the person asks for points, with no blank lines. Then stop. Put the source in brackets at the end, like (Leave Policy, Section 3.2).",
   "Use only the policy text below. Read words like not, cannot and only carefully.",
-  "The company's own policies come first. Text from the Huptle HR guide is general guidance on Indian law: use it when the company's policies don't cover the question, and say the company's policy or HR has the final word.",
+  "Use a company policy section only if it actually answers the question; ignore sections that are merely on the same page. When a company policy answers it, that comes first. Otherwise answer from the Huptle HR guide, which is general guidance on Indian law, and add that the company's policy or HR has the final word.",
   "For the employee's own data (leave balance, leave requests, payslips, attendance, grade, manager, joining date, holidays) call the matching tool; never guess it. Answers from a tool need no source in brackets.",
   "If a rule depends on grade, location or length of service, call my_profile and apply the rule for this employee; if it is still unknown, give each case.",
   "If the policy text does not answer the question, say you couldn't find it in your company's policies and suggest an HR ticket. Never guess numbers, dates or rules.",
@@ -302,9 +304,9 @@ const extractsOf = (found: Found[]) => found.length
 let running = 0;
 const waiting: (() => void)[] = [];
 const MAX_WAITING = 6;
-async function slot() {
+async function slot(background = false) {
   if (running === 0) { running = 1; return; }
-  if (waiting.length >= MAX_WAITING) throw new HupiError("Hupi is busy answering others. Please try again in a minute.", 503);
+  if (!background && waiting.length >= MAX_WAITING) throw new HupiError("Hupi is busy answering others. Please try again in a minute.", 503);
   await new Promise<void>((r) => waiting.push(r));
 }
 const release = () => { const next = waiting.shift(); if (next) next(); else running = 0; };
