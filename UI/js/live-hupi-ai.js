@@ -10,7 +10,13 @@ const api = () => window.HuptleAPI;
 let on = false;
 
 async function loadStatus() {
-  try { const r = await api().get('/api/v1/hupi'); on = !!r.enabled; S.hupiAI = on ? r : null; }
+  try {
+    const r = await api().get('/api/v1/hupi'); on = !!r.enabled; S.hupiAI = on ? r : null;
+    /* NUI-45: with the AI on, HR helpdesk > HAi is live, not a scripted demo */
+    const svc = on && (HX.modules || []).find(m => m.id === 'service');
+    if (svc && !svc.__hupi) { svc.__hupi = true; const draw = svc.tabs[0][1]; svc.tabs[0][1] = () => draw().replace('Scripted demo, no AI model connected', "Huptle's own AI · answers name the policy section"); api().LIVE.add('service:0'); }
+    if (on) document.querySelectorAll('header small').forEach(el => { if (/Scripted demo/.test(el.textContent)) el.textContent = "Huptle's own AI"; });
+  }
   catch (e) { on = false; S.hupiAI = null; }
 }
 api().register(loadStatus);
@@ -55,7 +61,7 @@ async function askModel(q) {
   const used = [...new Map(sources.map(s => [s.policy + s.section, s])).values()];
   const cited = /section\s+\d/i.test(text) ? [] : used.filter(s => text.includes(s.section)); /* NUI-35: the answer already names its source */
   /* NUI-41: drop odd labels the model sometimes adds after answers from records, e.g. (N/A) or (my_profile) */
-  text = text.trim().replace(/\s*\((?![^)]*section)[^)]{2,60}\)\.?$/i, ''); /* NUI-42: any closing note in brackets that is not a policy section */
+  text = text.trim().replace(/\s*\((?![^)]*section)[^)]{2,60}\)\.?$/i, ''); text = text.replace(/\s*\((no|none)\b[^)]{0,80}\)?\.?$/i, ''); /* NUI-46: "(No relevant policy section)" */ /* NUI-42: any closing note in brackets that is not a policy section */
   msg.t = text + (cited.length ? '\n\nSource: ' + cited.map(s => `${s.policy}, section ${s.section}`).join('; ') : '');
   /* NUI-41: hand-off. When Hupi can't answer (or it's a sensitive matter), offer an HR ticket with the question filled in */
   if (ticket) msg.act = { subject: ticket.subject, category: ticket.category, description: '' };

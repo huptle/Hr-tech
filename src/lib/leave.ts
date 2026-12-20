@@ -101,8 +101,22 @@ export async function applyLeave(input: { employee: string; leave_type: string; 
   };
   if (input.half_day) doc.half_day_date = input.from_date;
   if (approver) doc.leave_approver = approver;
-  const created = await insertDoc<FrappeLeave>(LA, doc);
-  return toUi(created);
+  try {
+    const created = await insertDoc<FrappeLeave>(LA, doc);
+    return toUi(created);
+  } catch (e) {
+    // NUI-45: the HR backend's wording assumes a Frappe user; say what to do in plain words
+    if (e instanceof FrappeError && /outside leave allocation period|no leave allocation|not allocated|leave allocation/i.test(e.message)) {
+      throw new FrappeError(`${emp.name} has no ${input.leave_type} allocated for these dates. HR needs to allocate it first (HR backend: Leave Allocation).`, 400);
+    }
+    if (e instanceof FrappeError && /insufficient leave balance|not have enough leave/i.test(e.message)) {
+      throw new FrappeError(`Not enough ${input.leave_type} left for these dates. Pick fewer days or another leave type.`, 400);
+    }
+    if (e instanceof FrappeError && /holiday/i.test(e.message)) {
+      throw new FrappeError("These dates are all weekends or holidays, so no leave is needed.", 400);
+    }
+    throw e;
+  }
 }
 
 /** Approve or reject: set the status and submit, then leave a comment saying who decided in Huptle. */

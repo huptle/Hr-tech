@@ -37,11 +37,15 @@ A['leave-new'] = () => {
   const staff = S.staff || [];
   if (!staff.length) return toast('No employees found in the HR backend');
   if (!S.leaveTypes.length) return toast('No leave types are set up in the HR backend yet');
-  const today = new Date().toISOString().slice(0,10);
+  /* NUI-45: start on the next working day (today may be a weekend, which the HR backend refuses) */
+  const nd = new Date(); while ([0, 6].includes(nd.getDay()) || (S.holidays || {})[nd.toISOString().slice(0,10)]) nd.setDate(nd.getDate() + 1);
+  const today = nd.toISOString().slice(0,10);
+  /* NUI-45: balances are known for the signed-in person only, so they show only when applying for yourself */
+  const typeOpts = emp => S.leaveTypes.map(t => opt(t, t + (emp === S.me && S.leaveBal[t] ? ` · ${S.leaveBal[t].total - S.leaveBal[t].used} left` : ''))).join('');
   const opt = (v, label, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(label)}</option>`;
   open(`<h2>Apply for leave</h2><form id="leaveform">
     <label class="f">Employee<select name="employee">${staff.map(p => opt(p.id, `${p.name} (${p.id})`, p.id === S.me)).join('')}</select></label>
-    <label class="f">Leave type<select name="leave_type">${S.leaveTypes.map(t => opt(t, t + (S.leaveBal[t] ? ` · ${S.leaveBal[t].total - S.leaveBal[t].used} left` : ''))).join('')}</select></label>
+    <label class="f">Leave type<select name="leave_type">${typeOpts(S.me)}</select></label>
     <label class="f">From<input name="from_date" type="date" required value="${today}"></label>
     <label class="f">To<input name="to_date" type="date" required value="${today}"></label>
     <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="half_day" style="width:auto"> Half day</label>
@@ -51,6 +55,7 @@ A['leave-new'] = () => {
   const f = $('#leaveform');
   const calc = () => { const d = new FormData(f), n = dayCount(d.get('from_date'), d.get('to_date')); $('#leave-days').textContent = `About ${d.get('half_day') ? 0.5 : n} working day(s). Weekends and holidays are excluded.`; };
   f.addEventListener('input', calc); calc();
+  f.employee.addEventListener('change', () => { const t = f.leave_type.value; f.leave_type.innerHTML = typeOpts(f.employee.value); f.leave_type.value = t; });
   f.onsubmit = async e => {
     e.preventDefault();
     const b = f.querySelector('.btn.pri'); b.disabled = true;

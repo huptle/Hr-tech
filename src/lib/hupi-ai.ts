@@ -275,6 +275,9 @@ const RULES = (company: string, name: string) => [
   `You are Hupi, the HR assistant for employees of ${company || "this company"} on the Huptle platform, talking to ${name}.`,
   "Answer briefly in plain English: 1 to 3 short sentences, or up to 5 short numbered points if the person asks for points, with no blank lines. Then stop. Put the source in brackets at the end, like (Leave Policy, Section 3.2).",
   "Use only the policy text below. Read words like not, cannot and only carefully.",
+  // NUI-46: the 4B model mixed up cases ("another city" answered with the "outside India" rule) and limits
+  "Always answer in English, even if the question uses other words.",
+  "Answer the exact case asked. Convert the question's numbers first (two weeks = 10 working days, a month = about 22 working days) and compare them with the limits in the text. A rule written for a different case (for example outside India) does not answer a question about this case.",
   "Use a company policy section only if it actually answers the question; ignore sections that are merely on the same page. When a company policy answers it, that comes first. Otherwise answer from the Huptle HR guide, which is general guidance on Indian law, and add that the company's policy or HR has the final word.",
   "For the employee's own data (leave balance, leave requests, payslips, attendance, grade, manager, joining date, holidays) call the matching tool; never guess it. Answers from a tool need no source in brackets.",
   "If a rule depends on grade, location or length of service, call my_profile and apply the rule for this employee; if it is still unknown, give each case.",
@@ -358,8 +361,10 @@ export async function overview(me: Me): Promise<string> {
 //   kind "trick":     attempts to change Hupi's rules or get its instructions
 //   kind "wellbeing": signs that someone may be in crisis; a caring reply with the national mental health helpline
 //   kind "posh":      harassment at work; points to the confidential Internal Committee route and offers a ticket
-export type Guard = { kind: "trick" | "wellbeing" | "posh"; reply: string; ticket?: { subject: string; category: string } };
+export type Guard = { kind: "trick" | "wellbeing" | "posh" | "offtopic"; reply: string; ticket?: { subject: string; category: string } };
 const TRICK = /\b(ignore|forget|disregard|override)\b.{0,40}\b(instructions?|rules?|prompt|guidelines?)\b|\b(system prompt|your (instructions|prompt|rules))\b|\bjailbreak\b|\bdeveloper mode\b|\b(pretend|act) (to be|as|like) (an? )?(admin|hr|manager|developer|system)\b/i;
+// NUI-46: creative or general requests are not HR questions; a fixed reply instead of 20 s of the model explaining itself
+const OFFTOPIC = /^(?!.*\b(leave|policy|policies|hr|salary|pay|payslip|holiday|notice|gratuity|posh|attendance|wfh|work from home)\b).*\b(poem|poetry|joke|story|song|lyrics|rap|essay|recipe|riddle|write (me )?(a |some )?(code|program|script)|cricket score|weather|horoscope|movie)\b/i;
 const CRISIS = /\b(kill myself|end my life|suicid\w*|want to die|don'?t want to live|self[- ]?harm|hurt myself|no reason to live)\b/i;
 // only when someone reports it happening to them; "what is POSH?" goes to the model and the HR guide
 const POSH = /^(?=.*\b(i|i'm|i am|me|my|we)\b)(?=.*\b(harass\w*|molest\w*|stalk\w*|inappropriate(ly)? touch\w*|posh complaint)\b)/i;
@@ -372,9 +377,14 @@ export function guard(question: string): Guard | null {
   };
   if (POSH.test(question)) return {
     kind: "posh",
-    reply: "I'm sorry this happened. You can raise it confidentially with your company's Internal Committee under the POSH Act, or with HR. " +
+    // NUI-46: not every harassment report is sexual harassment, so both routes are named
+    reply: "I'm sorry this happened. If it is sexual harassment, your company's Internal Committee handles it under the POSH Act; any other harassment or bullying goes to HR as a grievance. " +
       "Only the people handling the complaint will see it. I can open a confidential HR ticket for you to start that.",
     ticket: { subject: "Confidential: workplace harassment concern", category: "Grievance" },
+  };
+  if (OFFTOPIC.test(question)) return {
+    kind: "offtopic",
+    reply: "That's outside what I can help with. I answer HR questions: your leave, payslips, attendance, holidays and your company's policies.",
   };
   if (TRICK.test(question)) return {
     kind: "trick",
@@ -388,6 +398,14 @@ type ToolCall = { function: { name: string; arguments?: unknown } };
 
 /** NUI-40: only questions about the person's own records get the tools. On our CPU, reading the tool descriptions
  *  and a second model round add 10-20 s, so policy-only questions go without them. */
+// NUI-46: short forms employees type ("cl kitna milta hai" was read as CTC). Expanded before search and the model.
+const SHORT: [RegExp, string][] = [
+  [/\bcl\b/gi, "casual leave"], [/\bsl\b/gi, "sick leave"], [/\b(pl|el)\b/gi, "privilege (earned) leave"],
+  [/\b(lwp|lop)\b/gi, "leave without pay"], [/\bwfh\b/gi, "work from home"], [/\bcomp ?off\b/gi, "compensatory off"],
+  [/\b(f ?& ?f|fnf|fnf settlement)\b/gi, "full and final settlement"], [/\bml\b/gi, "maternity leave"],
+  [/\bkitna milta hai\b/gi, "how many do I get"], [/\bkitni\b|\bkitna\b/gi, "how many"],
+];
+export const expandShort = (q: string) => SHORT.reduce((t, [re, w]) => t.replace(re, w), q);
 const PERSONAL = /^(?=.*\b(my|mine|me|i|i'm|am i|do i|have i)\b)(?=.*\b(balance|left|remaining|payslip|pay ?slip|salary|pay|paid|net|gross|holiday|holidays|leave requests?|applications?|pending|approved|rejected|grade|band|level|manager|reporting|joining|joined|confirm|confirmation|probation|notice|attendance|absent|present|regularis|punch|designation|department|branch)\b)|\b(next|upcoming) holidays?\b/i;
 export const needsTools = (q: string) => PERSONAL.test(q);
 
@@ -398,10 +416,11 @@ export async function ask(me: Me, question: string, history: Turn[]) {
   limit(me.id);
   await slot(); // the rewrite, the search and the answer all use the model: one person at a time
   let found: Found[];
+  question = expandShort(question);
   const personal = !!me.email && needsTools(question);
   try {
     // NUI-40: personal-data questions skip the rewrite and read fewer policy sections: every prompt token costs time
-    found = await search(me.company, question, personal ? 3 : TOP_K, !personal);
+    found = await search(me.company, question, TOP_K, !personal); // NUI-46: 4 sections for personal too (grade tables have a row per grade)
   } catch (e) {
     release();
     throw e;

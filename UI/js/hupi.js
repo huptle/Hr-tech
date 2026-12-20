@@ -237,6 +237,7 @@ function stroll() {
   const d = dockBox(), zones = [];
   if (d) { if (d.left - W - 24 > 40) zones.push([24, d.left - W - 24]); if (innerWidth - W - 24 > d.right + 24) zones.push([d.right + 24, innerWidth - W - 24], [d.right + 24, innerWidth - W - 24]); }
   else zones.push([24, innerWidth - W - 24]);
+  if (!zones.length) return; /* NUI-45: a narrow screen with the dock leaves no room to walk (was a script error on phones) */
   const [a, b] = zones[Math.floor(Math.random() * zones.length)];
   sitting(false); const ms = moveTo(a + Math.random() * Math.max(0, b - a), groundY(false));
   setTimeout(() => { if (Math.random() < 0.4) { play('look'); express('thinking', 1800); } }, ms + 200);
