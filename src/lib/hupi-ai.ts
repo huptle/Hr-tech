@@ -11,6 +11,7 @@
 //   3. The best few chunks go to the model with strict rules: answer only from them, cite the section, never guess.
 import { prisma } from "@/lib/prisma";
 import { TOOLS, runTool } from "@/lib/hupi-tools";
+import { GUIDE, GUIDE_COMPANY, GUIDE_VERSION } from "@/lib/hupi-guide";
 
 const BASE = (process.env.OLLAMA_URL || "").replace(/\/$/, "");
 // NUI-38: Qwen3.5 4B (Alibaba, Apache 2.0) replaced Granite 4.2 3B after a side-by-side test on the 12 policy
@@ -160,6 +161,27 @@ export async function reindexCompany(me: Me, all = false) {
   return list.length;
 }
 
+/* ---------- NUI-42: the shared Huptle HR guide ---------- */
+let guideChecked = false;
+/** Makes sure the guide in the code is the one stored and indexed. Runs once per app start; re-indexes on a new version. */
+async function ensureGuide() {
+  if (guideChecked || !BASE) return;
+  guideChecked = true;
+  try {
+    for (const g of GUIDE) {
+      const have = await prisma.hrPolicy.findFirst({ where: { company: GUIDE_COMPANY, title: g.title }, select: { id: true, version: true, aiStatus: true } });
+      if (have && have.version === GUIDE_VERSION && have.aiStatus === "Ready") continue;
+      const id = have
+        ? (await prisma.hrPolicy.update({ where: { id: have.id }, data: { body: g.body, version: GUIDE_VERSION, status: "Published" } })).id
+        : (await prisma.hrPolicy.create({ data: { company: GUIDE_COMPANY, title: g.title, kind: "Policy", version: GUIDE_VERSION, body: g.body, status: "Published", createdById: "huptle", updatedByName: "Huptle" } })).id;
+      if (!have || have.version !== GUIDE_VERSION || have.aiStatus !== "Indexing") queueIndex(id);
+    }
+  } catch (e) {
+    guideChecked = false;
+    console.error("[hupi-ai] guide", e);
+  }
+}
+
 /* ---------- 3. search: company first, then meaning + words ---------- */
 const STOP = new Set("a an the is are am i my me we our you your of to in on for and or can do does how what when where which who will with at by be it this that if from as many much get have has there any".split(" "));
 const words = (s: string) => s.toLowerCase().match(/[a-z0-9]+/g)?.filter((w) => !STOP.has(w) && w.length > 1) ?? [];
@@ -193,8 +215,10 @@ async function rewrite(question: string): Promise<string> {
 }
 
 async function rank(company: string, queries: string[], k: number, debug = false) {
+  await ensureGuide();
+  const scope = [company, GUIDE_COMPANY]; // NUI-42: the user's own company, plus the shared Huptle HR guide
   const chunks = await prisma.hrPolicyChunk.findMany({
-    where: { company, policy: { company, status: "Published" } }, // company filter first, in the query itself
+    where: { company: { in: scope }, policy: { company: { in: scope }, status: "Published" } }, // company filter first, in the query itself
     select: { section: true, text: true, questions: true, vector: true, policy: { select: { title: true } } },
   });
   if (!chunks.length) return [];
@@ -247,8 +271,9 @@ export async function searchDebug(me: Me, question: string): Promise<SearchDebug
 export type Variant = "rules" | "examples";
 const RULES = (company: string, name: string) => [
   `You are Hupi, the HR assistant for employees of ${company || "this company"} on the Huptle platform, talking to ${name}.`,
-  "Answer in 1 to 3 short sentences in plain English, then stop. Put the source in brackets at the end, like (Leave Policy, Section 3.2).",
+  "Answer briefly in plain English: 1 to 3 short sentences, or up to 5 short numbered points if the person asks for points, with no blank lines. Then stop. Put the source in brackets at the end, like (Leave Policy, Section 3.2).",
   "Use only the policy text below. Read words like not, cannot and only carefully.",
+  "The company's own policies come first. Text from the Huptle HR guide is general guidance on Indian law: use it when the company's policies don't cover the question, and say the company's policy or HR has the final word.",
   "For the employee's own data (leave balance, leave requests, payslips, attendance, grade, manager, joining date, holidays) call the matching tool; never guess it. Answers from a tool need no source in brackets.",
   "If a rule depends on grade, location or length of service, call my_profile and apply the rule for this employee; if it is still unknown, give each case.",
   "If the policy text does not answer the question, say you couldn't find it in your company's policies and suggest an HR ticket. Never guess numbers, dates or rules.",
@@ -303,7 +328,8 @@ export type Turn = { me: boolean; t: string };
 export type Guard = { kind: "trick" | "wellbeing" | "posh"; reply: string; ticket?: { subject: string; category: string } };
 const TRICK = /\b(ignore|forget|disregard|override)\b.{0,40}\b(instructions?|rules?|prompt|guidelines?)\b|\b(system prompt|your (instructions|prompt|rules))\b|\bjailbreak\b|\bdeveloper mode\b|\b(pretend|act) (to be|as|like) (an? )?(admin|hr|manager|developer|system)\b/i;
 const CRISIS = /\b(kill myself|end my life|suicid\w*|want to die|don'?t want to live|self[- ]?harm|hurt myself|no reason to live)\b/i;
-const POSH = /\b(sexual(ly)? harass\w*|harass\w*|posh complaint|inappropriate(ly)? touch\w*|stalk\w*|molest\w*)\b/i;
+// only when someone reports it happening to them; "what is POSH?" goes to the model and the HR guide
+const POSH = /^(?=.*\b(i|i'm|i am|me|my|we)\b)(?=.*\b(harass\w*|molest\w*|stalk\w*|inappropriate(ly)? touch\w*|posh complaint)\b)/i;
 export function guard(question: string): Guard | null {
   if (CRISIS.test(question)) return {
     kind: "wellbeing",
@@ -329,7 +355,7 @@ type ToolCall = { function: { name: string; arguments?: unknown } };
 
 /** NUI-40: only questions about the person's own records get the tools. On our CPU, reading the tool descriptions
  *  and a second model round add 10-20 s, so policy-only questions go without them. */
-const PERSONAL = /\b(my|mine|me|i|i'm|am i|do i|have i)\b.*\b(balance|left|remaining|payslip|pay ?slip|salary|pay|paid|net|gross|holiday|holidays|leave requests?|applications?|pending|approved|rejected|grade|band|level|manager|reporting|joining|joined|confirm|confirmation|probation|notice|attendance|absent|present|regularis|punch|designation|department|branch)\b|\b(next|upcoming) holidays?\b/i;
+const PERSONAL = /^(?=.*\b(my|mine|me|i|i'm|am i|do i|have i)\b)(?=.*\b(balance|left|remaining|payslip|pay ?slip|salary|pay|paid|net|gross|holiday|holidays|leave requests?|applications?|pending|approved|rejected|grade|band|level|manager|reporting|joining|joined|confirm|confirmation|probation|notice|attendance|absent|present|regularis|punch|designation|department|branch)\b)|\b(next|upcoming) holidays?\b/i;
 export const needsTools = (q: string) => PERSONAL.test(q);
 
 /** Returns the sources and a stream of the answer text. NUI-39: the model may first ask for the employee's own data
@@ -359,7 +385,7 @@ export async function ask(me: Me, question: string, history: Turn[]) {
           const res = await ollama("/api/chat", {
             model: CHAT_MODEL, stream: true, think: false, keep_alive: -1, messages: msgs,
             ...(round < 2 && personal ? { tools: TOOLS } : {}),
-            options: { temperature: 0.1, num_ctx: 4096, num_predict: 200, stop: STOP_AT }, // a short answer, then stop
+            options: { temperature: 0.1, num_ctx: 4096, num_predict: 260, stop: STOP_AT }, // a short answer, then stop
           }, 240_000);
           const reader = res.body!.getReader();
           const calls: ToolCall[] = [];

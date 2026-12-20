@@ -55,7 +55,7 @@ async function askModel(q) {
   const used = [...new Map(sources.map(s => [s.policy + s.section, s])).values()];
   const cited = /section\s+\d/i.test(text) ? [] : used.filter(s => text.includes(s.section)); /* NUI-35: the answer already names its source */
   /* NUI-41: drop odd labels the model sometimes adds after answers from records, e.g. (N/A) or (my_profile) */
-  text = text.trim().replace(/\s*\((N\/A|my_[a-z_]+|upcoming[_ ]holidays|payslips?|no relevant policy section found)\)\.?$/i, '');
+  text = text.trim().replace(/\s*\((?![^)]*section)[^)]{2,60}\)\.?$/i, ''); /* NUI-42: any closing note in brackets that is not a policy section */
   msg.t = text + (cited.length ? '\n\nSource: ' + cited.map(s => `${s.policy}, section ${s.section}`).join('; ') : '');
   /* NUI-41: hand-off. When Hupi can't answer (or it's a sensitive matter), offer an HR ticket with the question filled in */
   if (ticket) msg.act = { subject: ticket.subject, category: ticket.category, description: '' };
