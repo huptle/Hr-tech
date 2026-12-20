@@ -31,3 +31,5 @@
 @keyframes fest-kite{0%{transform:translate(0,0) rotate(-8deg)}50%{transform:translate(55vw,-3vh) rotate(8deg)}100%{transform:translate(112vw,2vh) rotate(-6deg)}}
 @media (prefers-reduced-motion:reduce){.fest-top.lights,.fest-corner .fl,.fest-corner .boil{animation:none}.fest-burst{display:none}}
 @media print{#festive,.fest-burst{display:none}}
+/* NUI-36: on phones the corner art would sit on the bottom menu: keep only the top garland there */
+@media (max-width:760px){.fest-corner{display:none}.fest-top.on{height:22px;background-size:auto 22px}}
