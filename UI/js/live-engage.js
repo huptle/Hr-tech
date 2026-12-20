@@ -195,11 +195,11 @@ A['policy-acks'] = async id => {
 const policies = kind => {
   if (errorCard()) return errorCard();
   const n = Math.max(1, S.eng.headcount), list = S.eng.policies.filter(p => !kind || p.kind === kind);
-  const rows = list.map(p => `<tr><td><button class="nui-link" data-act="policy-open" data-arg="${esc(p.id)}"><b>${esc(p.title)}</b></button>${p.summary ? `<br><small class="muted">${esc(p.summary)}</small>` : ''}</td><td>${pill(p.kind)}</td><td>v${esc(p.version)}${p.file ? ' · 📎' : ''}</td>
+  const rows = list.map(p => `<tr><td><button class="nui-link" data-act="policy-open" data-arg="${esc(p.id)}"><b>${esc(p.title)}</b></button>${p.summary ? `<br><small class="muted">${esc(p.summary)}</small>` : ''}${S.hupiAI && p.ai ? `<br><small class="muted" title="${esc(p.aiNote || '')}">Hupi: ${esc(p.ai === 'Ready' ? 'can answer from this' : p.ai === 'Indexing' ? 'reading it…' : p.ai === 'No text' ? 'no text to read (paste the text into Content)' : 'could not read it')}</small>` : ''}</td><td>${pill(p.kind)}</td><td>v${esc(p.version)}${p.file ? ' · 📎' : ''}</td>
     <td>${p.status === 'Published' ? Math.min(100, Math.round(p.ackCount / n * 100)) + '%' : '—'}</td>
     <td>${p.status !== 'Published' ? pill(p.status, p.status === 'Draft' ? 'warn' : '') : p.acked ? pill('Acknowledged', 'good') : btn('Acknowledge', 'policy-open', p.id, 'sm pri')}</td>
     <td>${p.mine ? btn('Update', 'policy-new', p.id, 'sm') + (p.status !== 'Retired' ? btn('Retire', 'policy-retire', p.id, 'sm') : '') : ''}</td></tr>`);
-  return `<div class="toolbar">${author() ? btn(kind === 'SOP' ? '+ New SOP' : '+ New document', 'policy-new', kind || 'Policy', 'pri') : ''}</div>`
+  return `<div class="toolbar">${author() ? btn(kind === 'SOP' ? '+ New SOP' : '+ New document', 'policy-new', kind || 'Policy', 'pri') : ''}${S.hupiAI && author() && HX.actions['hupi-search'] ? btn("Test Hupi's search", 'hupi-search') : ''}</div>`
     + card(kind === 'SOP' ? 'Standard procedures' : kind === 'Policy' ? 'Policies' : 'Documents', rows.length ? table(['Document', 'Type', 'Version', 'Acknowledged', 'Your status', ''], rows) : '<div class="empty">No documents yet.</div>', 'Open a document to read and acknowledge it');
 };
 

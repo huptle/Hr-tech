@@ -506,6 +506,11 @@ setTimeout(() => { if (!tile) moveTo(homeX(), groundY(false), { instant: true })
 /* the chat shows Hupi thinking while it works out an answer */
 const ask0 = ask; ask = q => { express('thinking', 700); ask0(q); };
 /* NUI-32: the AI answer arrives word by word; repaint the open chat as it comes */
-document.addEventListener('hupi:chat', () => { if (!panel.hidden && tab === 'chat') render(); });
+document.addEventListener('hupi:chat', e => {
+  if (panel.hidden || tab !== 'chat') return;
+  const box = panel.querySelector('.hp-chat'), last = box && box.querySelector('.msg:last-child');
+  if (e.detail && e.detail.partial && last) { last.textContent = e.detail.text; box.scrollTop = box.scrollHeight; } /* NUI-33: no flicker while streaming */
+  else render();
+});
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { idleAt = Date.now(); }, { passive: true }));
 })();
