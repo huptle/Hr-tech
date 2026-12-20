@@ -12,7 +12,9 @@
 import { prisma } from "@/lib/prisma";
 
 const BASE = (process.env.OLLAMA_URL || "").replace(/\/$/, "");
-const CHAT_MODEL = process.env.HUPI_CHAT_MODEL || "granite4.2:3b";
+// NUI-38: Qwen3.5 4B (Alibaba, Apache 2.0) replaced Granite 4.2 3B after a side-by-side test on the 12 policy
+// questions: 10.5 of 12 correct against 7.5, at about 10 s per full answer against 6 s.
+const CHAT_MODEL = process.env.HUPI_CHAT_MODEL || "qwen3.5:4b";
 const EMBED_MODEL = process.env.HUPI_EMBED_MODEL || "granite-embedding:30m";
 const TOP_K = 4;
 
