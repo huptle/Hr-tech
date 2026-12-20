@@ -226,6 +226,15 @@ jobs:
             $P up -d --no-build --force-recreate app   # NUI-0b: always pick up .env changes
             docker image prune -f >/dev/null 2>&1 || true
 
+            # NUI-29: server capacity, to size the self-hosted model for Hupi (printed only, changes nothing)
+            echo "===== Server capacity ====="
+            echo "CPU cores: $(nproc)   Model: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)"
+            grep -o -w -m1 -E 'avx512f|avx2' /proc/cpuinfo | head -1 | sed 's/^/Vector support: /' || true
+            free -h | sed -n '1,3p'
+            df -h / | tail -1 | awk '{print "Disk: " $2 " total, " $4 " free"}'
+            docker stats --no-stream --format '{{.Name}}: CPU {{.CPUPerc}}, memory {{.MemUsage}}' 2>/dev/null | sort || true
+            echo "==========================="
+
             echo "Checking the preview on port ${APP_PORT}..."
             ok=0
             for i in $(seq 1 24); do
