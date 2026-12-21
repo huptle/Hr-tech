@@ -294,7 +294,8 @@ const RULES = (company: string, name: string, personal = true) => [
   "Use only the policy text below. Read words like not, cannot and only carefully.",
   // NUI-46: the 4B model mixed up cases ("another city" answered with the "outside India" rule) and limits
   "Always answer in English, even if the question uses other words.",
-  "Answer the exact case asked. Convert the question's numbers first (two weeks = 10 working days, a month = about 22 working days) and compare them with the limits in the text. A rule written for a different case (for example outside India) does not answer a question about this case.",
+  // NUI-55: the day conversion now happens in code (hints); in the rules it made the model add wrong "working days" sums
+  "Answer the exact case asked. A rule written for a different case (for example outside India) does not answer a question about this case.",
   "Use a company policy section only if it actually answers the question; ignore sections that are merely on the same page. When a company policy answers it, that comes first. Otherwise answer from the Huptle HR guide, which is general guidance on Indian law, and add that the company's policy or HR has the final word.",
   // NUI-54: tool rules only when tools are given; without them the model told people to "call the matching tool"
   ...(personal ? ["For the employee's own data (leave balance, leave requests, payslips, attendance, grade, manager, joining date, holidays) call the matching tool; never guess it. Answers from a tool need no source in brackets."] : []),
@@ -329,7 +330,7 @@ export function hints(question: string, extracts = ""): string {
     if (lim) {
       const max = Number(lim[1]), mine = lim[2] ? work : cal;
       // NUI-54: the model ignored "the answer is yes"; it follows "start with" more reliably
-      out.push(mine <= max ? `That is within the limit of up to ${max} ${lim[2] ? "working " : ""}days, so start your answer with "Yes," and then give the approvals and notice the policy asks for.`
+      out.push(mine <= max ? `That is within the limit of up to ${max} ${lim[2] ? "working " : ""}days, so start your answer with "Yes," and then give the approvals and notice the policy asks for. Other rules in that section are about different cases and do not apply.`
         : `That is more than the limit of up to ${max} ${lim[2] ? "working " : ""}days, so start your answer with "No," and say what the policy allows instead.`);
     }
   }
