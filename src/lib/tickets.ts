@@ -106,6 +106,7 @@ export async function createTicket(input: { employee: string; from: string; to: 
 
 /** The ticket file attached to a ticket claim. */
 export async function ticketFile(id: string) {
+  await getDoc("Expense Claim", id); // NUI-57: the claim must be in your company
   const f = (await getList<{ file_url: string; file_name: string }>("File", { fields: ["file_url", "file_name"], filters: [["attached_to_doctype", "=", "Expense Claim"], ["attached_to_name", "=", id]], limit: 1 }))[0];
   if (!f || (!f.file_url.startsWith("/private/files/") && !f.file_url.startsWith("/files/"))) throw new FrappeError("No ticket file is attached.", 404);
   return { name: f.file_name, ...(await getFile(f.file_url)) };

@@ -120,7 +120,48 @@ A['pw-change'] = () => {
 const platform = modules.find(m => m.id === 'platform');
 if (platform) {
   const matrix = platform.tabs[1][1];
-  platform.tabs[1][1] = () => usersCard() + '<div style="height:16px"></div>' + matrix().replace('Permission matrix', 'Permission matrix · the server enforces the default rules; changes here are not saved yet') /* NUI-47 */;
+  platform.tabs[1][1] = () => companiesCard() + usersCard() + '<div style="height:16px"></div>' + matrix().replace('Permission matrix', 'Permission matrix · the server enforces the default rules; changes here are not saved yet') /* NUI-47 */;
 }
-hooks.push((animate, view, key) => { if (key === 'platform:1' && isAdmin()) { loadUsers(); loadInvites(); } }); /* NUI-15: invitations too */
+hooks.push((animate, view, key) => { if (key === 'platform:1' && isAdmin()) { loadUsers(); loadInvites(); loadCompanies(); } }); /* NUI-15: invitations too; NUI-58: companies */
+
+/* ---------- NUI-58: customer companies (platform team only) ---------- */
+const isPlatform = () => !!(S.live && S.live.user && S.live.user.isPlatform);
+const companiesCard = () => !isPlatform() ? '' : card('Customer companies', `<div class="toolbar">${btn('+ Set up a new company','co-new','','pri')}<span class="muted">Each company sees only its own people and data.</span></div><div id="nui-cos"><div class="empty">Loading…</div></div>`) + '<div style="height:16px"></div>';
+async function loadCompanies() {
+  const box = $('#nui-cos'); if (!box) return;
+  try {
+    const { companies } = await api().get('/api/v1/platform/companies');
+    box.innerHTML = HX.table(['Company','Short code','Employees','Accounts','Since'], companies.map(c => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.abbr)}</td><td>${c.employees}</td><td>${c.accounts}</td><td class="muted">${esc(c.since)}</td></tr>`));
+  } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+A['co-new'] = () => {
+  const y = new Date().getFullYear() + (new Date().getMonth() >= 10 ? 1 : 0);
+  open(`<h2>Set up a new company</h2><form id="coform">
+    <label class="f">Company name<input name="company" required maxlength="120" placeholder="Acme Pvt Ltd"></label>
+    <label class="f">Short code<input name="abbr" required maxlength="10" pattern="[A-Za-z0-9]{2,10}" placeholder="ACME"><small class="muted">Shown after account names, for example "Salary - ACME"</small></label>
+    <div class="grid g2"><label class="f">First admin's name<input name="adminName" maxlength="120"></label><label class="f">First admin's email<input name="adminEmail" type="email" required maxlength="160"></label></div>
+    <label class="f">Leave year<select name="yearFrom"><option value="${y}-01-01">1 Jan ${y} to 31 Dec ${y}</option><option value="${y}-04-01">1 Apr ${y} to 31 Mar ${y + 1}</option><option value="${y - 1}-04-01">1 Apr ${y - 1} to 31 Mar ${y}</option></select></label>
+    <div class="grid g3"><label class="f">Casual leave a year<input name="casual" type="number" min="0" max="60" step="0.5" value="8"></label><label class="f">Sick leave<input name="sick" type="number" min="0" max="60" step="0.5" value="8"></label><label class="f">Privilege leave<input name="privilege" type="number" min="0" max="60" step="0.5" value="18"></label></div>
+    <label class="f">Weekly off<span style="display:flex;gap:16px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="sat" checked style="width:auto"> Saturday</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="sun" checked style="width:auto"> Sunday</label></span></label>
+    <label class="f">Departments<input name="departments" value="Human Resources, Finance, Sales, Operations, Engineering"></label>
+    <label class="f">Copy salary structure from<input name="salaryTemplate" value="Huptle Standard"></label>
+    <p class="muted">Creates the company and its accounts, a holiday list (weekly offs and national holidays), departments, the leave period, the leave policy and the salary structure, then invites the first admin. It can take a minute. Running it again skips what is already there.</p>
+    <div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Set up</button></div></form>`);
+  $('#coform').onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('.btn.pri'); b.disabled = true; b.textContent = 'Setting up…';
+    const v = Object.fromEntries(new FormData(e.target));
+    const body = { company: v.company, abbr: v.abbr, adminName: v.adminName, adminEmail: v.adminEmail, yearFrom: v.yearFrom, salaryTemplate: v.salaryTemplate,
+      leave: { casual: +v.casual, sick: +v.sick, privilege: +v.privilege }, weeklyOff: [v.sat && 'Saturday', v.sun && 'Sunday'].filter(Boolean),
+      departments: String(v.departments || '').split(',').map(x => x.trim()).filter(Boolean) };
+    try {
+      const r = await api().post('/api/v1/platform/companies', body);
+      const mark = st => st === 'done' ? HX.pill('Done','good') : st === 'failed' ? HX.pill('Failed','bad') : HX.pill(st[0].toUpperCase() + st.slice(1));
+      open(`<h2>${esc(body.company)}</h2>${r.steps.map(x => `<div class="row"><span class="grow"><b>${esc(x.step)}</b>${x.note ? `<small class="muted">${esc(x.note)}</small>` : ''}</span>${mark(x.status)}</div>`).join('')}
+        ${r.inviteLink ? `<p style="margin-top:12px">${r.emailed ? 'Invite emailed to the first admin. You can also share this link:' : 'Send this one-time link to the first admin (works for 7 days):'}</p><div class="letter" id="nui-link" style="word-break:break-all;font-size:13px">${esc(r.inviteLink)}</div>` : ''}
+        ${r.steps.some(x => x.status === 'failed') ? '<p class="muted">Fix what failed in the HR backend, then run the setup again with the same details: finished steps are skipped.</p>' : ''}
+        <div class="foot">${r.inviteLink ? btn('Copy link','link-copy') : ''}${btn('Done','close','','pri')}</div>`);
+      loadCompanies();
+    } catch (err) { b.disabled = false; b.textContent = 'Set up'; toast(err.message); }
+  };
+};
 })();

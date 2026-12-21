@@ -2,6 +2,7 @@
 import "server-only";
 
 import { getList } from "@/lib/frappe";
+import { tenant } from "@/lib/tenant";
 
 type FrappeEmployee = {
   name: string;
@@ -33,6 +34,13 @@ export type UiPerson = {
 };
 
 export type Company = { name: string; abbr: string };
+
+/** NUI-57: the company to work in: the signed-in person's own; outside a signed-in request the configured default. */
+export async function defaultCompany(): Promise<string | undefined> {
+  const t = tenant();
+  if (t) return t.company || undefined;
+  return process.env.HRMS_DEFAULT_COMPANY?.trim() || (await listCompanies())[0]?.name;
+}
 
 export async function listCompanies(): Promise<Company[]> {
   return getList<Company>("Company", { fields: ["name", "abbr"], orderBy: "name asc" });

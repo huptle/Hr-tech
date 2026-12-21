@@ -1,4 +1,5 @@
 // NUI-10: tick or untick a journey checklist item.
+import { withTenant } from "@/lib/tenant";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
 import { apiAccess } from "@/lib/access"; // NUI-47
@@ -7,7 +8,7 @@ import { setTask } from "@/lib/journeys";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function postHandler(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await apiAccess("edit");
   if (user instanceof NextResponse) return user;
   const { id } = await params;
@@ -21,3 +22,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const POST = withTenant(postHandler);

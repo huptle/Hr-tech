@@ -75,7 +75,7 @@ A['emp-new'] = async () => {
     const b = e.target.querySelector('.btn.pri'); b.disabled = true;
     try {
       const r = await HuptleAPI.post('/api/v1/employees', Object.fromEntries(new FormData(e.target)));
-      await HuptleAPI.loadStaff(); close(); refresh(); toast(`Employee ${r.id} added`);
+      await HuptleAPI.loadStaff(); close(); refresh(); toast(`Employee ${r.id} added${r.leave ? ". " + r.leave : ""}`); /* NUI-58 */
     } catch (err) { b.disabled = false; toast(err.message); }
   };
 };

@@ -22,8 +22,10 @@ function status(i: { acceptedAt: Date | null; revokedAt: Date | null; expiresAt:
   return i.expiresAt < new Date() ? "Expired" : "Pending";
 }
 
-export async function listInvites() {
-  const all = await prisma.hrInvite.findMany({ orderBy: { createdAt: "desc" }, take: 300 });
+export async function listInvites(company: string) {
+  // NUI-57: only invites into this company (older invites have no company and belong to the first company)
+  const all = (await prisma.hrInvite.findMany({ orderBy: { createdAt: "desc" }, take: 500 }) as (Awaited<ReturnType<typeof prisma.hrInvite.findMany>>[number] & { company?: string })[])
+    .filter((i) => (i.company || "") === company || (!i.company && company === (process.env.HRMS_DEFAULT_COMPANY?.trim() || company)));
   // newest invite per email only (a resend replaces the older one)
   const seen = new Set<string>();
   const rows = all.filter((i) => (seen.has(i.email) ? false : (seen.add(i.email), true))).slice(0, 100);
@@ -31,7 +33,7 @@ export async function listInvites() {
 }
 
 /** Create (or replace) the invite for an email and send it. Returns the link so the admin can also share it by hand. */
-export async function invite(input: { email: string; name: string; access?: string }, by: { id: string; name: string }, origin: string) {
+export async function invite(input: { email: string; name: string; access?: string; company?: string }, by: { id: string; name: string }, origin: string) {
   if (await prisma.hrUser.findUnique({ where: { email: input.email } })) throw new InviteError("This person already has an account.", 409);
   const now = new Date();
   // only one live link per email
@@ -39,7 +41,7 @@ export async function invite(input: { email: string; name: string; access?: stri
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(now.getTime() + DAYS * 864e5);
   const row = await prisma.hrInvite.create({
-    data: { email: input.email, name: input.name, tokenHash: hash(token), invitedById: by.id, invitedByName: by.name, expiresAt: expires, access: input.access || "Employee" } as Parameters<typeof prisma.hrInvite.create>[0]["data"], // NUI-47
+    data: { email: input.email, name: input.name, tokenHash: hash(token), invitedById: by.id, invitedByName: by.name, expiresAt: expires, access: input.access || "Employee", company: input.company || "" } as Parameters<typeof prisma.hrInvite.create>[0]["data"], // NUI-47, NUI-57
   });
   const link = linkFor(origin, token);
   let emailed = false, emailError = "";
@@ -54,7 +56,8 @@ export async function resend(id: string, by: { id: string; name: string }, origi
   const old = await prisma.hrInvite.findUnique({ where: { id } });
   if (!old) throw new InviteError("Invite not found.", 404);
   if (old.acceptedAt) throw new InviteError("This person has already joined.", 409);
-  return invite({ email: old.email, name: old.name, access: (old as typeof old & { access?: string }).access }, by, origin);
+  const o = old as typeof old & { access?: string; company?: string };
+  return invite({ email: old.email, name: old.name, access: o.access, company: o.company }, by, origin);
 }
 
 export async function cancel(id: string) {
@@ -80,19 +83,30 @@ export async function peek(token: string) {
   return { email: row.email, name: row.name, by: row.invitedByName };
 }
 
-/** Accept: create the account with the role on the invite (NUI-47; never Admin) in the inviting admin's company and close the invite. */
+/** Accept: create the account with the role and company on the invite (NUI-47, NUI-57). Admin only for the first
+ *  admin of a new company, invited by the platform team in the inviting admin's company and close the invite. */
 export async function accept(token: string, input: { name: string; password: string }) {
   const row = await live(token);
   if (await prisma.hrUser.findUnique({ where: { email: row.email } })) throw new InviteError("An account with this email already exists. Sign in instead.", 409);
   const inviter = row.invitedById ? await prisma.hrUser.findUnique({ where: { id: row.invitedById }, select: { company: true } }) : null;
   const admin = inviter ?? (await prisma.hrUser.findFirst({ where: { isAdmin: true }, orderBy: { createdAt: "asc" }, select: { company: true } }));
+  const r = (row as typeof row & { access?: string; company?: string });
+  const company = r.company || admin?.company || "";
+  const access = r.company && r.access === "Admin" ? "Admin" : ["HR", "Manager"].includes(String(r.access)) ? String(r.access) : "Employee";
   const [user] = await prisma.$transaction([
     prisma.hrUser.create({
       // NUI-47: the role chosen on the invite (Employee by default); an admin can change it later
-      data: { name: input.name, email: row.email, passwordHash: await hashPassword(input.password), role: "Employee", designation: "", company: admin?.company ?? "", isAdmin: false, access: ["HR", "Manager"].includes(String((row as typeof row & { access?: string }).access)) ? (row as typeof row & { access?: string }).access : "Employee" } as Parameters<typeof prisma.hrUser.create>[0]["data"],
+      data: { name: input.name, email: row.email, passwordHash: await hashPassword(input.password), role: "Employee", designation: "", company, isAdmin: access === "Admin", access } as Parameters<typeof prisma.hrUser.create>[0]["data"],
       select: { id: true, email: true },
     }),
     prisma.hrInvite.update({ where: { id: row.id }, data: { acceptedAt: new Date() } }),
   ]);
   return user;
+}
+
+/** NUI-57: is this invite one of this company's? */
+export async function inviteInCompany(id: string, company: string): Promise<boolean> {
+  const row = (await prisma.hrInvite.findUnique({ where: { id } })) as (Awaited<ReturnType<typeof prisma.hrInvite.findUnique>> & { company?: string }) | null;
+  if (!row) return false;
+  return (row.company || "") === company || (!row.company && company === (process.env.HRMS_DEFAULT_COMPANY?.trim() || company));
 }

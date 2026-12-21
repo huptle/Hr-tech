@@ -1,5 +1,6 @@
 // NUI-49: pay history for one employee: payslips (all months), joining date, designation, promotions, salary changes.
 // Your own always; anyone's with salary access (HR, Admin). ?employee= defaults to you.
+import { withTenant } from "@/lib/tenant";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
 import { apiAccess, can, forbidden, myEmployee } from "@/lib/access";
@@ -8,7 +9,7 @@ import { payHistory } from "@/lib/payroll";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function getHandler(req: NextRequest) {
   const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
@@ -23,3 +24,6 @@ export async function GET(req: NextRequest) {
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);

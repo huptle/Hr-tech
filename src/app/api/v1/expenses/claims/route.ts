@@ -1,4 +1,5 @@
 // NUI-9: new expense claim (one line) for an employee; it waits for approval as a draft.
+import { withTenant } from "@/lib/tenant";
 import { apiAccess, forbidden, mayActFor } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
@@ -8,7 +9,7 @@ import { createClaim } from "@/lib/expenses";
 export const dynamic = "force-dynamic";
 const text = (v: unknown, max = 140) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-export async function POST(req: NextRequest) {
+async function postHandler(req: NextRequest) {
   const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
@@ -26,3 +27,6 @@ export async function POST(req: NextRequest) {
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const POST = withTenant(postHandler);

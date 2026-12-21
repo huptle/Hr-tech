@@ -1,4 +1,5 @@
 // NUI-10: journeys (onboarding, probation, transfer, exit) with their checklists.
+import { withTenant } from "@/lib/tenant";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, apiUser } from "@/lib/api-user";
 import { apiAccess } from "@/lib/access"; // NUI-47
@@ -12,7 +13,7 @@ const fail = (err: unknown) => {
   return apiError("Something went wrong.", 500);
 };
 
-export async function GET() {
+async function getHandler() {
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
   try {
@@ -22,7 +23,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function postHandler(req: NextRequest) {
   const user = await apiAccess("edit");
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
@@ -39,3 +40,7 @@ export async function POST(req: NextRequest) {
     return fail(err);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);
+export const POST = withTenant(postHandler);

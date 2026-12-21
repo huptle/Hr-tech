@@ -1,4 +1,5 @@
 // NUI-11: Performance, Learning and Skills for the new UI. GET loads everything; POST {action, ...} makes one change.
+import { withTenant } from "@/lib/tenant";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
 import { apiAccess, denyAction, sees, visibleEmployees } from "@/lib/access"; // NUI-47
@@ -16,7 +17,7 @@ const fail = (err: unknown) => {
   return apiError("Something went wrong.", 500);
 };
 
-export async function GET() {
+async function getHandler() {
   const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
@@ -28,7 +29,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function postHandler(req: NextRequest) {
   const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
@@ -102,3 +103,7 @@ export async function POST(req: NextRequest) {
     return fail(err);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);
+export const POST = withTenant(postHandler);

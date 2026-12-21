@@ -1,4 +1,5 @@
 // NUI-8: jobs (requisitions) and candidates for the new UI's Talent screens.
+import { withTenant } from "@/lib/tenant";
 import { apiAccess } from "@/lib/access"; // NUI-47
 import { NextResponse } from "next/server";
 import { scopeFromUser } from "@/lib/hr-scope";
@@ -7,7 +8,7 @@ import { talentFail } from "./_shared";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function getHandler() {
   const user = await apiAccess("view"); // NUI-47
   if (user instanceof NextResponse) return user;
   try {
@@ -16,3 +17,6 @@ export async function GET() {
     return talentFail(err, "");
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);

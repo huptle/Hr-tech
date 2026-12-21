@@ -1,4 +1,5 @@
 // NUI-2: dropdown values for Core HR forms (companies, departments, designations, genders).
+import { withTenant } from "@/lib/tenant";
 import { NextResponse } from "next/server";
 import { apiError, apiUser } from "@/lib/api-user";
 import { FrappeError, getList } from "@/lib/frappe";
@@ -6,7 +7,7 @@ import { listCompanies, stripAbbr } from "@/lib/core-hr";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function getHandler() {
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
   try {
@@ -30,3 +31,6 @@ export async function GET() {
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);

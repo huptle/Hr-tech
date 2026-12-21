@@ -1,4 +1,5 @@
 // NUI-7: one step of the monthly payroll run (create + get employees, calculate slips, submit slips). Admins only.
+import { withTenant } from "@/lib/tenant";
 import { apiAccess } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
@@ -7,7 +8,7 @@ import { payrollAction } from "@/lib/payroll";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+async function postHandler(req: NextRequest) {
   const user = await apiAccess("payroll"); // NUI-47
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as { action?: unknown; month?: unknown };
@@ -20,3 +21,6 @@ export async function POST(req: NextRequest) {
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const POST = withTenant(postHandler);

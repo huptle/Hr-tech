@@ -5,6 +5,7 @@
 //   POST {action:"search", question} → admin: which policy sections the search finds for a question, and why (NUI-33)
 //   POST {action:"eval", model, variant, cases} → admin: run test questions with a model and prompt variant (NUI-37)
 //   POST {action:"eval-status", id}             → admin: progress and results of that run
+import { withTenant } from "@/lib/tenant";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, apiUser } from "@/lib/api-user";
 import { HupiError, ask, evalJob, evalModels, guard, isOverview, overview, hupiEnabled, hupiStatus, reindexCompany, searchDebug, startEval, type EvalCase, type Turn, direct } from "@/lib/hupi-ai";
@@ -17,7 +18,7 @@ const fail = (err: unknown) => {
   return apiError("Hupi could not answer right now. Please try again.", 500);
 };
 
-export async function GET() {
+async function getHandler() {
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
   try {
@@ -27,7 +28,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function postHandler(req: NextRequest) {
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
   if (!hupiEnabled()) return apiError("Hupi's AI is not switched on for this server.", 503);
@@ -89,3 +90,7 @@ export async function POST(req: NextRequest) {
     return fail(err);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);
+export const POST = withTenant(postHandler);

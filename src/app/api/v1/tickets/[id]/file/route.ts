@@ -1,4 +1,5 @@
 // NUI-23: open the ticket file attached to a ticket claim.
+import { withTenant } from "@/lib/tenant";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, apiUser } from "@/lib/api-user";
 import { FrappeError } from "@/lib/frappe";
@@ -6,7 +7,7 @@ import { ticketFile } from "@/lib/tickets";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function getHandler(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
   const { id } = await params;
@@ -27,3 +28,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);

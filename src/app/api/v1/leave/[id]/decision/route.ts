@@ -1,4 +1,5 @@
 // NUI-4: approve or reject a leave request from the new UI.
+import { withTenant } from "@/lib/tenant";
 import { apiAccess, forbidden, mayDecide } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
@@ -7,7 +8,7 @@ import { decideLeave } from "@/lib/leave";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+async function postHandler(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const user = await apiAccess("approve");
   if (user instanceof NextResponse) return user;
   const { id } = await ctx.params;
@@ -25,3 +26,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const POST = withTenant(postHandler);

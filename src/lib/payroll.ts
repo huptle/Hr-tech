@@ -2,7 +2,7 @@
 import "server-only";
 
 import { FrappeError, callPost, getDoc, getList, insertDoc, runDocMethod, updateDoc } from "@/lib/frappe";
-import { listCompanies } from "@/lib/core-hr";
+import { defaultCompany } from "@/lib/core-hr";
 import { dayInTz } from "@/lib/attendance";
 
 type Entry = { name: string; docstatus: number; salary_slips_created: number; salary_slips_submitted: number; start_date: string; end_date: string };
@@ -16,7 +16,7 @@ export function monthOf(day: string): { start: string; end: string } {
 }
 
 async function company(): Promise<string> {
-  const name = process.env.HRMS_DEFAULT_COMPANY?.trim() || (await listCompanies())[0]?.name;
+  const name = await defaultCompany() /* NUI-57 */;
   if (!name) throw new FrappeError("No company is set up in the HR backend yet.", 400);
   return name;
 }

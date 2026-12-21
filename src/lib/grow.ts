@@ -4,7 +4,7 @@ import "server-only";
 import { FrappeError, getDoc, getList, insertDoc, updateDoc } from "@/lib/frappe";
 import { prisma } from "@/lib/prisma";
 import { employeeForEmail } from "@/lib/leave";
-import { listCompanies } from "@/lib/core-hr";
+import { defaultCompany } from "@/lib/core-hr";
 import { dayInTz } from "@/lib/attendance";
 
 /** Run fn over items, a few at a time (each needs one call to the HR backend). */
@@ -17,7 +17,7 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return out;
 }
 async function company(): Promise<string> {
-  const name = process.env.HRMS_DEFAULT_COMPANY?.trim() || (await listCompanies())[0]?.name;
+  const name = await defaultCompany() /* NUI-57 */;
   if (!name) throw new FrappeError("No company is set up in the HR backend yet.", 400);
   return name;
 }

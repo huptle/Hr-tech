@@ -9,6 +9,7 @@
 #
 # Secrets used (already set for the other workflows): VPS_HOST, VPS_USER, VPS_SSH_KEY, GHCR_USER, GHCR_READ_TOKEN.
 # Optional secrets for the Frappe HR connection: HRMS_API_KEY, HRMS_API_SECRET
+# NUI-58 optional: HRMS_SETUP_API_KEY, HRMS_SETUP_API_SECRET (only for setting up a new customer company)
 # Optional secret HR_SIGNUP_CODE (8+ characters): turns on "Create account" with that team access code (NUI-14)
 # Optional secrets SMTP_USER, SMTP_PASS (a Google app password) and MAIL_FROM: email personal invites (NUI-15)
 #   (API key of the integration user on 8091). When set, they are written to the preview .env on each deploy.
@@ -132,6 +133,8 @@ jobs:
           GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
           HRMS_API_KEY: ${{ secrets.HRMS_API_KEY }}
           HRMS_API_SECRET: ${{ secrets.HRMS_API_SECRET }}
+          HRMS_SETUP_API_KEY: ${{ secrets.HRMS_SETUP_API_KEY }}
+          HRMS_SETUP_API_SECRET: ${{ secrets.HRMS_SETUP_API_SECRET }}
           HR_SIGNUP_CODE: ${{ secrets.HR_SIGNUP_CODE }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
@@ -141,7 +144,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           timeout: 90s
-          envs: DOCKER_IMAGE,GHCR_USER,GHCR_READ_TOKEN,HRMS_API_KEY,HRMS_API_SECRET,HR_SIGNUP_CODE,SMTP_USER,SMTP_PASS,MAIL_FROM
+          envs: DOCKER_IMAGE,GHCR_USER,GHCR_READ_TOKEN,HRMS_API_KEY,HRMS_API_SECRET,HRMS_SETUP_API_KEY,HRMS_SETUP_API_SECRET,HR_SIGNUP_CODE,SMTP_USER,SMTP_PASS,MAIL_FROM
           script: |
             set -eu
             cd /opt/portal/Hr-tech-newui
@@ -174,6 +177,11 @@ jobs:
             if [ -n "${HRMS_API_KEY:-}" ] && [ -n "${HRMS_API_SECRET:-}" ]; then
               setenv HRMS_API_KEY "$HRMS_API_KEY"
               setenv HRMS_API_SECRET "$HRMS_API_SECRET"
+            fi
+            # NUI-58: key used only by "Set up a new company" (a user allowed to create companies and accounts)
+            if [ -n "${HRMS_SETUP_API_KEY:-}" ] && [ -n "${HRMS_SETUP_API_SECRET:-}" ]; then
+              setenv HRMS_SETUP_API_KEY "$HRMS_SETUP_API_KEY"
+              setenv HRMS_SETUP_API_SECRET "$HRMS_SETUP_API_SECRET"
             fi
             # NUI-15: mailbox for invite emails; a missing secret removes its line (invites then give a link to share by hand)
             for K in SMTP_USER SMTP_PASS MAIL_FROM; do

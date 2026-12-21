@@ -1,4 +1,5 @@
 // NUI-6: Time and attendance for the new UI: my punches and days, correction requests, weekly roster.
+import { withTenant } from "@/lib/tenant";
 import { apiAccess, myEmployee, sees, visibleEmployees } from "@/lib/access"; // NUI-47
 import { DEFAULT_MODE, workModes } from "@/lib/workmode";
 import { NextRequest, NextResponse } from "next/server";
@@ -8,7 +9,7 @@ import { attendanceData } from "@/lib/attendance";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function getHandler(req: NextRequest) {
   const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
@@ -25,3 +26,6 @@ export async function GET(req: NextRequest) {
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);

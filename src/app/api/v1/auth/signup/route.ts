@@ -1,5 +1,6 @@
 // NUI-14: create an HR account from the new UI sign-in page with a team access code.
 // Off unless HR_SIGNUP_CODE is set on the server. New accounts get HR access, never admin.
+import { withTenant } from "@/lib/tenant";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -26,11 +27,11 @@ function miss(ip: string) {
   else m.n += 1;
 }
 
-export async function GET() {
+async function getHandler() {
   return NextResponse.json({ enabled: code().length >= 8 });
 }
 
-export async function POST(req: NextRequest) {
+async function postHandler(req: NextRequest) {
   const teamCode = code();
   if (teamCode.length < 8) return NextResponse.json({ error: "Sign-up is closed. Ask your Huptle admin for an invite." }, { status: 403 });
   const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "local";
@@ -63,3 +64,7 @@ export async function POST(req: NextRequest) {
   await setSessionCookie(await createSessionToken({ uid: user.id, email: user.email }));
   return NextResponse.json({ ok: true }, { status: 201 });
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);
+export const POST = withTenant(postHandler);

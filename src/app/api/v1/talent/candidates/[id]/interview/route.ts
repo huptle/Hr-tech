@@ -1,4 +1,5 @@
 // NUI-8: book an interview for a candidate.
+import { withTenant } from "@/lib/tenant";
 import { apiAccess } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
@@ -8,7 +9,7 @@ import { refreshPortal, talentFail, text } from "../../../_shared";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function postHandler(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await apiAccess("edit"); // NUI-47
   if (user instanceof NextResponse) return user;
   const { id } = await params;
@@ -25,3 +26,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return talentFail(err, "/candidates/interview");
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const POST = withTenant(postHandler);

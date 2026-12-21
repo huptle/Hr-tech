@@ -1,4 +1,5 @@
 // NUI-7: payslip PDF, made by the HR backend's print format and passed through (the API key stays on the server).
+import { withTenant } from "@/lib/tenant";
 import { apiAccess, can, forbidden, myEmployee } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
@@ -6,7 +7,7 @@ import { FrappeError, getFile, getDoc } from "@/lib/frappe";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function getHandler(req: NextRequest) {
   const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const id = req.nextUrl.searchParams.get("id")?.trim();
@@ -28,3 +29,6 @@ export async function GET(req: NextRequest) {
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);

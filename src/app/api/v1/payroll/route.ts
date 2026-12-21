@@ -1,4 +1,5 @@
 // NUI-7: Payroll for the new UI: this month's run, payslips and salary components.
+import { withTenant } from "@/lib/tenant";
 import { apiAccess, can, myEmployee } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
@@ -7,7 +8,7 @@ import { payrollOverview } from "@/lib/payroll";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function getHandler(req: NextRequest) {
   const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
@@ -22,3 +23,6 @@ export async function GET(req: NextRequest) {
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);

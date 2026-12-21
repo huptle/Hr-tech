@@ -1,4 +1,5 @@
 // NUI-3: admins add HR users from the new UI (accounts are invite-only).
+import { withTenant } from "@/lib/tenant";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
@@ -7,11 +8,11 @@ import { ROLES, roleOf } from "@/lib/access"; // NUI-47
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function getHandler() {
   const admin = await apiAdmin();
   if (admin instanceof NextResponse) return admin;
   const users = await prisma.hrUser.findMany({
-    where: { NOT: { role: { equals: "broker", mode: "insensitive" } } },
+    where: { company: admin.company, NOT: { role: { equals: "broker", mode: "insensitive" } } }, // NUI-57: own company only
     orderBy: { createdAt: "asc" },
   });
   // NUI-47: each account's access role (accounts from before NUI-47 show the role they get today)
@@ -21,7 +22,7 @@ export async function GET() {
   });
 }
 
-export async function POST(req: NextRequest) {
+async function postHandler(req: NextRequest) {
   const admin = await apiAdmin();
   if (admin instanceof NextResponse) return admin;
 
@@ -45,3 +46,7 @@ export async function POST(req: NextRequest) {
   // The temporary password is returned once so the admin can pass it on; it is never stored in plain text.
   return NextResponse.json({ user, tempPassword: password }, { status: 201 });
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);
+export const POST = withTenant(postHandler);

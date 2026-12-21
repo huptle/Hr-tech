@@ -1,4 +1,5 @@
 // NUI-15: the invited person opens their link (GET shows who it is for) and creates their account (POST). No session needed.
+import { withTenant } from "@/lib/tenant";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
 import { createSessionToken, setSessionCookie } from "@/lib/auth";
@@ -7,7 +8,7 @@ import { inviteFail } from "../_shared";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function getHandler(req: NextRequest) {
   try {
     return NextResponse.json(await peek(req.nextUrl.searchParams.get("t") || ""));
   } catch (err) {
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function postHandler(req: NextRequest) {
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const token = typeof b.t === "string" ? b.t : "";
   const name = typeof b.name === "string" ? b.name.trim().slice(0, 120) : "";
@@ -30,3 +31,7 @@ export async function POST(req: NextRequest) {
     return inviteFail(err, "/accept");
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);
+export const POST = withTenant(postHandler);

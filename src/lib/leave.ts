@@ -2,7 +2,7 @@
 import "server-only";
 
 import { FrappeError, callGet, getDoc, getFile, getList, insertDoc, updateDoc, uploadFile } from "@/lib/frappe";
-import { listCompanies } from "@/lib/core-hr";
+import { defaultCompany } from "@/lib/core-hr";
 
 const LA = "Leave Application";
 const METHOD = "hrms.hr.doctype.leave_application.leave_application";
@@ -47,7 +47,7 @@ export async function employeeForEmail(email: string): Promise<{ name: string; c
 export async function holidays(holidayList: string | null): Promise<Record<string, string>> {
   let list = holidayList;
   if (!list) {
-    const preferred = process.env.HRMS_DEFAULT_COMPANY?.trim() || (await listCompanies())[0]?.name;
+    const preferred = await defaultCompany() /* NUI-57 */;
     if (preferred) list = (await getDoc<{ default_holiday_list: string | null }>("Company", preferred)).default_holiday_list;
   }
   if (!list) return {};

@@ -1,4 +1,5 @@
 // NUI-9: approve or reject an expense claim (not your own).
+import { withTenant } from "@/lib/tenant";
 import { apiAccess, forbidden, mayDecide } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
@@ -7,7 +8,7 @@ import { decideClaim } from "@/lib/expenses";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function postHandler(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await apiAccess("approve");
   if (user instanceof NextResponse) return user;
   const { id } = await params;
@@ -24,3 +25,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const POST = withTenant(postHandler);

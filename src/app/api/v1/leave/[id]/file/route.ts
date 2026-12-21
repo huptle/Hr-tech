@@ -1,4 +1,5 @@
 // NUI-48: open the supporting document attached to a leave request (the employee, their manager, HR and Admin).
+import { withTenant } from "@/lib/tenant";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
 import { apiAccess, forbidden, sees, visibleEmployees } from "@/lib/access";
@@ -7,7 +8,7 @@ import { leaveFile } from "@/lib/leave";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function getHandler(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const { id } = await params;
@@ -30,3 +31,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);

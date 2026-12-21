@@ -1,5 +1,6 @@
 // NUI-22: the new joiner's side of pre-boarding. No session: the one-time link is the key.
 // GET ?t=<token> says whose record it is; POST {t, ...details} writes the details to the employee record.
+import { withTenant } from "@/lib/tenant";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
 import { FrappeError } from "@/lib/frappe";
@@ -19,7 +20,7 @@ const fail = (err: unknown, ip: string) => {
   return apiError("Something went wrong.", 500);
 };
 
-export async function GET(req: NextRequest) {
+async function getHandler(req: NextRequest) {
   const ip = ipOf(req);
   if (blocked(ip)) return apiError("Too many attempts. Try again in 15 minutes.", 429);
   try {
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function postHandler(req: NextRequest) {
   const ip = ipOf(req);
   if (blocked(ip)) return apiError("Too many attempts. Try again in 15 minutes.", 429);
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
@@ -39,3 +40,7 @@ export async function POST(req: NextRequest) {
     return fail(err, ip);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);
+export const POST = withTenant(postHandler);

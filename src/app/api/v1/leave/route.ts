@@ -1,4 +1,5 @@
 // NUI-4: Leave for the new UI: list (requests, balances, holidays, types) and apply.
+import { withTenant } from "@/lib/tenant";
 import { apiAccess, forbidden, mayActFor, sees, visibleEmployees } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
@@ -16,7 +17,7 @@ function fail(err: unknown): NextResponse {
   return apiError("Something went wrong.", 500);
 }
 
-export async function GET() {
+async function getHandler() {
   const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
@@ -28,7 +29,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function postHandler(req: NextRequest) {
   const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
@@ -68,3 +69,7 @@ export async function POST(req: NextRequest) {
     return fail(err);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);
+export const POST = withTenant(postHandler);

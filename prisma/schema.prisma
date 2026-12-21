@@ -243,6 +243,7 @@ model HrInvite {
   invitedById   String?
   invitedByName String    @default("")
   access        String    @default("Employee") // NUI-47: role the new account gets
+  company       String    @default("") // NUI-57: company the account joins ("" = the inviter's company)
   expiresAt     DateTime
   acceptedAt    DateTime?
   revokedAt     DateTime?

@@ -1,4 +1,5 @@
 // NUI-51: HR sets an employee's work mode (On-site, Hybrid or Remote). Only Remote employees can clock in.
+import { withTenant } from "@/lib/tenant";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
 import { apiAccess } from "@/lib/access";
@@ -7,7 +8,7 @@ import { MODES, type Mode, setWorkMode } from "@/lib/workmode";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+async function postHandler(req: NextRequest) {
   const user = await apiAccess("edit");
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as { employee?: unknown; mode?: unknown };
@@ -24,3 +25,6 @@ export async function POST(req: NextRequest) {
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const POST = withTenant(postHandler);

@@ -1,4 +1,5 @@
 // NUI-12: current salary per employee (latest salary structure assignment). Admins see everyone, others only themselves.
+import { withTenant } from "@/lib/tenant";
 import { apiAccess, can } from "@/lib/access"; // NUI-47
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api-user";
@@ -7,7 +8,7 @@ import { compData } from "@/lib/insights";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function getHandler() {
   const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
@@ -18,3 +19,6 @@ export async function GET() {
     return apiError("Something went wrong.", 500);
   }
 }
+
+// NUI-57: held to the signed-in person's company
+export const GET = withTenant(getHandler);
