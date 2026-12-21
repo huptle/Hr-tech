@@ -335,7 +335,8 @@ export function hints(question: string, extracts = ""): string {
     }
   }
   // NUI-54: "my notice period" without the employee's grade: list every grade from the table
-  if (/\b(my|i)\b/i.test(question) && /\bGrade:/.test(extracts)) out.push("The employee's grade is not known here, so list the rule for every grade in the table.");
+  // NUI-56: only for questions about notice, probation or grade (it made "4 day leave" answers talk about grades)
+  if (/\b(my|i)\b/i.test(question) && /\b(notice|probation|grade|confirm\w*)\b/i.test(question) && /\bGrade:/.test(extracts)) out.push("The employee's grade is not known here, so list the rule for every grade in the table.");
   if (HINDI.test(question)) out.push("Reply in English.");
   return out.length ? `\n\n(Note: ${out.join(" ")})` : "";
 }
