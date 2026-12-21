@@ -7,7 +7,7 @@
 //   POST {action:"eval-status", id}             → admin: progress and results of that run
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, apiUser } from "@/lib/api-user";
-import { HupiError, ask, evalJob, evalModels, guard, isOverview, overview, hupiEnabled, hupiStatus, reindexCompany, searchDebug, startEval, type EvalCase, type Turn } from "@/lib/hupi-ai";
+import { HupiError, ask, evalJob, evalModels, guard, isOverview, overview, hupiEnabled, hupiStatus, reindexCompany, searchDebug, startEval, type EvalCase, type Turn, direct } from "@/lib/hupi-ai";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +74,9 @@ export async function POST(req: NextRequest) {
     if (isOverview(question)) {
       return new Response(await overview(user), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Hupi-Sources": "%5B%5D", "X-Hupi-Guard": "overview" } });
     }
+    // NUI-53: your own leave balance and holidays are answered straight from the HR system (exact and instant)
+    const d = await direct(user, question, history).catch(() => null);
+    if (d) return new Response(d, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Hupi-Sources": "%5B%5D", "X-Hupi-Guard": "direct" } });
     const { sources, stream } = await ask(user, question, history);
     return new Response(stream, {
       headers: {

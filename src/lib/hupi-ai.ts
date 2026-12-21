@@ -11,6 +11,7 @@
 //   3. The best few chunks go to the model with strict rules: answer only from them, cite the section, never guess.
 import { prisma } from "@/lib/prisma";
 import { TOOLS, runTool } from "@/lib/hupi-tools";
+import { balance, employeeForEmail, holidays } from "@/lib/leave";
 import { GUIDE, GUIDE_COMPANY, GUIDE_VERSION } from "@/lib/hupi-guide";
 
 const BASE = (process.env.OLLAMA_URL || "").replace(/\/$/, "");
@@ -313,13 +314,21 @@ const EXAMPLES = [
  *  a period is in days ("3 weeks" = 21 calendar days, about 15 working days) so it can compare it with a limit. */
 const HINDI = /\b(kitn[aei]|kya|hai|hain|mujhe|mera|meri|mere|kaise|kab|milt[aei]|milenge|chahiye|chutti|saal|mahine|ke liye|nahi|kar sakta|kar sakti)\b/i;
 const NUM: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
-export function hints(question: string): string {
+export function hints(question: string, extracts = ""): string {
   const out: string[] = [];
   const m = question.toLowerCase().match(/\b(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(week|month)s?\b/);
   if (m) {
     const n = NUM[m[1]] ?? Number(m[1]);
     const cal = m[2] === "week" ? n * 7 : n * 30, work = m[2] === "week" ? n * 5 : n * 22;
-    out.push(`${m[1]} ${m[2]}${n === 1 ? "" : "s"} is ${cal} calendar days, about ${work} working days. Compare this with the limit in the policy.`);
+    out.push(`${m[1]} ${m[2]}${n === 1 ? "" : "s"} is ${cal} calendar days, about ${work} working days.`);
+    // NUI-53: the 4B model still said "No" to "3 weeks" against "up to 30 days"; work out the comparison here
+    const first = extracts.split(/\n\n/)[0] || "";
+    const lim = first.match(/up to (\d+) (working )?days/i);
+    if (lim) {
+      const max = Number(lim[1]), mine = lim[2] ? work : cal;
+      out.push(mine <= max ? `That is within the limit of up to ${max} ${lim[2] ? "working " : ""}days in the first section, so the answer is yes, with the approvals and notice that section asks for.`
+        : `That is more than the limit of up to ${max} ${lim[2] ? "working " : ""}days in the first section.`);
+    }
   }
   if (HINDI.test(question)) out.push("Reply in English.");
   return out.length ? `\n\n(Note: ${out.join(" ")})` : "";
@@ -330,7 +339,7 @@ function messages(variant: Variant, me: Me, extracts: string, past: { role: stri
   if (variant === "examples") {
     return [{ role: "system", content: RULES(me.company, me.name) }, ...EXAMPLES, ...past, { role: "user", content: `Policy text:\n${extracts}\n\nQuestion: ${question}` }];
   }
-  return [{ role: "system", content: `${RULES(me.company, me.name)}\n\nPolicy text:\n${extracts}` }, ...past, { role: "user", content: question + hints(question) }];
+  return [{ role: "system", content: `${RULES(me.company, me.name)}\n\nPolicy text:\n${extracts}` }, ...past, { role: "user", content: question + hints(question, extracts) }];
 }
 const extractsOf = (found: Found[]) => found.length
   ? found.map((f) => `[${f.policy}, Section ${f.section}]\n${f.text}`).join("\n\n")
@@ -442,7 +451,7 @@ const SHORT: [RegExp, string][] = [
   [/\bsaal (me|mein|main)\b/gi, "per year"], [/\bmahine (me|mein|main)\b/gi, "per month"], [/\bchutti(yan|yaan)?\b/gi, "leave"], // NUI-52
 ];
 export const expandShort = (q: string) => SHORT.reduce((t, [re, w]) => t.replace(re, w), q);
-const PERSONAL = /^(?=.*\b(my|mine|me|i|i'm|am i|do i|have i)\b)(?=.*\b(balance|left|remaining|payslip|pay ?slip|salary|pay|paid|net|gross|holiday|holidays|leave requests?|applications?|pending|approved|rejected|grade|band|level|manager|reporting|join|joining|joined|confirm|confirmation|probation|notice|attendance|absent|present|regularis|punch|designation|department|branch)\b)|\b(next|upcoming) holidays?\b/i;
+const PERSONAL = /^(?=.*\b(my|mine|me|i|i'm|am i|do i|have i)\b)(?=.*\b(balance|left|remaining|payslip|pay ?slip|salary|pay|paid|net|gross|holiday|holidays|leave requests?|applications?|pending|approved|rejected|grade|band|level|manager|reporting|join|joining|joined|confirm|confirmation|attendance|absent|present|regularis|punch|designation|department|branch)\b)|\b(next|upcoming) holidays?\b/i;
 export const needsTools = (q: string) => PERSONAL.test(q);
 
 /** Returns the sources and a stream of the answer text. NUI-39: the model may first ask for the employee's own data
@@ -568,4 +577,38 @@ export async function hupiStatus(me: Me) {
     model: CHAT_MODEL,
     policies: Object.fromEntries(counts.map((c) => [c.aiStatus || "Not indexed", c._count])),
   };
+}
+
+/* ---------- NUI-53: direct answers for your own leave balance and holidays ---------- */
+// These come straight from the HR system, worded by code, so the numbers are always exact and the reply is instant.
+// "And how many casual leaves?" after a balance question counts as a balance question too.
+const TYPES: [RegExp, RegExp][] = [
+  [/\b(casual|cl)\b/i, /casual/i], [/\b(sick|sl)\b/i, /sick/i], [/\b(earned|privilege|el|pl)\b/i, /privilege|earned/i],
+  [/\b(comp(ensatory)?[- ]?off)\b/i, /compensatory/i],
+];
+const BAL = /\b(leave balance|balance|left|remaining|do i have|have i got|available)\b/i;
+export async function direct(me: Me, question: string, history: Turn[]): Promise<string | null> {
+  if (!me.email) return null;
+  const q = expandShort(question), prev = expandShort([...history].reverse().find((h) => h.me)?.t || "");
+  const followUp = q.split(/\s+/).length <= 6 && /^(and|what about|how about|also)\b/i.test(q.trim()) && BAL.test(prev);
+  const isBalance = (/\b(my|i)\b/i.test(q) && BAL.test(q) && /\bleaves?\b|\bbalance\b/i.test(q)) || followUp;
+  const isHoliday = /\b(next|upcoming|coming)\s+(holiday|holidays|public holiday)\b|\bwhen is the next holiday\b/i.test(q);
+  if (!isBalance && !isHoliday) return null;
+  const emp = await employeeForEmail(me.email);
+  if (!emp) return "Your sign-in email is not on an employee record, so I can't see your personal HR data. Ask HR to link it.";
+  if (isHoliday) {
+    const today = new Date().toISOString().slice(0, 10);
+    const list = Object.entries(await holidays(emp.holiday_list)).filter(([d]) => d >= today).sort().slice(0, 3);
+    if (!list.length) return "There are no more holidays in your holiday list.";
+    const fmt = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    return `The next holidays are:\n${list.map(([d, n], i) => `${i + 1}. ${fmt(d)}: ${n}`).join("\n")}`;
+  }
+  const b = await balance(emp.name);
+  const asked = TYPES.find(([re]) => re.test(q));
+  const rows = Object.entries(b).filter(([t]) => !asked || asked[1].test(t));
+  const left = (v: { total: number; used: number; pending: number }) => Math.max(0, v.total - v.used - v.pending);
+  const line = ([t, v]: [string, { total: number; used: number; pending: number }]) =>
+    `${t}: ${left(v)} left of ${v.total}${v.pending ? ` (${v.pending} waiting for approval)` : ""}`;
+  if (!rows.length) return asked ? "You have no allocation for that leave type in this leave year. HR can allocate it." : "No leave is allocated to you yet. HR can allocate it.";
+  return rows.length === 1 ? `You have ${line(rows[0])}.` : `Your leave balance:\n${rows.map(line).join("\n")}`;
 }
