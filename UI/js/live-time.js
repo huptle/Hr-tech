@@ -28,8 +28,11 @@ api().register(loadTime);
 ['time:0', 'time:1', 'time:attendance-regularisation'].forEach(k => api().LIVE.add(k));
 
 /* ---------- clock in / out ---------- */
+/* NUI-51: clock-in is only for employees HR has marked Remote; office attendance comes from the office */
+HX.canClock = () => !S.att || S.att.workMode === 'Remote';
 A.punch = async () => {
   if (S.attError) return toast('Attendance is not available: ' + S.attError);
+  if (!HX.canClock()) return toast('Clock-in is for remote employees. Your attendance is recorded at the office.');
   if (!isEmployee()) return toast('Your sign-in email is not on an employee record, so you cannot clock in.');
   const type = S.clockedAt ? 'OUT' : 'IN';
   try { const r = await api().post('/api/v1/attendance/checkin', { log_type: type }); await loadTime(); refresh(); toast(`Clocked ${type === 'IN' ? 'in' : 'out'} at ${String(r.time).slice(11,16)}`); }
@@ -72,7 +75,8 @@ function regularisation() {
 const errorCard = () => S.attError ? card('Attendance', `<p class="muted">Could not load attendance: ${esc(S.attError)}</p>`) : '';
 const myAttendance = () => {
   if (errorCard()) return errorCard();
-  const hero = `<div class="card hero"><div><h2>${S.clockedAt ? 'You are clocked in' : 'Not clocked in'}</h2><p>${isEmployee() ? 'Punches are saved to the HR backend.' : 'Your sign-in email is not on an employee record, so clock-in is off.'}</p></div><div class="clock"><span class="time js-timer">${HX.home.elapsed()}</span>${btn(S.clockedAt ? 'Clock out' : 'Clock in','punch')}</div></div>`;
+  const hero = !HX.canClock() ? `<div class="card hero"><div><h2>Office attendance</h2><p>You work ${esc(S.att.workMode || 'On-site')}, so your attendance is recorded at the office. Clock-in here is for remote employees; ask HR if you work remotely.</p></div></div>` /* NUI-51 */
+    : `<div class="card hero"><div><h2>${S.clockedAt ? 'You are clocked in' : 'Not clocked in'}</h2><p>${isEmployee() ? 'Remote work: punches are saved to the HR backend.' : 'Your sign-in email is not on an employee record, so clock-in is off.'}</p></div><div class="clock"><span class="time js-timer">${HX.home.elapsed()}</span>${btn(S.clockedAt ? 'Clock out' : 'Clock in','punch')}</div></div>`;
   const days = card('Last 14 days', table(['Day','In','Out','Worked','Status'], S.att.days.map(d => `<tr><td>${fmt(d.date)}</td><td>${esc(d.in) || '—'}</td><td>${esc(d.out) || '—'}</td><td><b>${esc(d.worked) || '—'}</b></td><td>${d.status ? pill(d.status, /present|work from home|on duty/i.test(d.status) ? 'good' : /absent/i.test(d.status) ? 'bad' : 'warn') : ''}</td></tr>`)));
   const mine = S.att.requests.filter(r => r.emp === S.me);
   const reqs = card('My correction requests', table(['Request','Dates','Status'], mine.map(r => `<tr><td>${esc(r.reason)}</td><td>${fmt(r.from)}${r.to !== r.from ? ' to ' + fmt(r.to) : ''}</td><td>${pill(r.status)}</td></tr>`)) + `<div class="foot">${btn('+ Request correction','att-req-new','','sm')}</div>`);
@@ -114,4 +118,21 @@ const roster = () => {
 
 const time = modules.find(m => m.id === 'time');
 if (time) { time.tabs[0][1] = myAttendance; time.tabs[1][1] = roster; }
+/* NUI-51: work mode on the employee's profile; HR and Admin can change it */
+const profile = A.profile;
+A.profile = id => {
+  profile(id);
+  const d = document.querySelector('.drawer'); if (!d || !S.att) return;
+  const mode = (S.att.workModes || {})[id] || (id === S.me ? S.att.workMode : '') || 'On-site';
+  const edit = HX.can && HX.can('edit');
+  d.querySelector('.nui-wm')?.remove();
+  const html = `<div class="row nui-wm"><span class="grow">Work mode<small class="muted">Only Remote employees clock in on Huptle</small></span>${edit
+    ? `<select data-in="work-mode" data-id="${esc(id)}" aria-label="Work mode">${['On-site','Hybrid','Remote'].map(m => `<option ${m === mode ? 'selected' : ''}>${m}</option>`).join('')}</select>` : `<b>${esc(mode)}</b>`}</div>`;
+  const anchor = d.querySelector('.row'); if (anchor) anchor.insertAdjacentHTML('beforebegin', html); else d.insertAdjacentHTML('beforeend', html);
+};
+HX.inputs['work-mode'] = async (v, el, type) => {
+  if (type !== 'change') return;
+  try { await api().post('/api/v1/attendance/workmode', { employee: el.dataset.id, mode: v }); toast(`Work mode set to ${v}`); await loadTime(); }
+  catch (e) { toast(e.message); }
+};
 })();

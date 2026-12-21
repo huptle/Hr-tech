@@ -1,7 +1,8 @@
 // NUI-18: transfers and promotions, leave encashment, comp-off, overtime, bonuses and incentives, final settlement,
 // GET loads everything; POST {action, ...} makes one change.
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
+import { apiAccess, denyAction } from "@/lib/access"; // NUI-47
 import { FrappeError } from "@/lib/frappe";
 import { DOCTYPES, changesData, createCompOff, createEncashment, createMove, createPay, createSettlement, decide } from "@/lib/changes";
 
@@ -15,7 +16,7 @@ const fail = (err: unknown) => {
 };
 
 export async function GET() {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
     return NextResponse.json(await changesData(user.email));
@@ -25,9 +26,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  { const denied = await denyAction(user, { "move-new": "edit", "pay-new": "edit", "settlement-new": "edit", decide: "approve", "encash-new": "self", "compoff-new": "self" }, b.action, b.employee); if (denied) return denied; } // NUI-47
   const employee = text(b.employee);
   try {
     switch (b.action) {

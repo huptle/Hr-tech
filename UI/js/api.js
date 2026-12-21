@@ -20,6 +20,7 @@ window.HuptleAPI = (() => {
   }
   const get = url => request('GET', url);
   const post = (url, body) => request('POST', url, body);
+  const patch = (url, body) => request('PATCH', url, body); /* NUI-47 */
 
   /* Screens connected to a real backend. Everything else shows the "Sample data" label. */
   /* NUI-2: Core HR Directory, Org chart and Letters (tabs 0-2) use Frappe HR */
@@ -71,12 +72,14 @@ window.HuptleAPI = (() => {
     /* the signed-in user; replaced by their employee record when Core HR is connected */
     S.self = { id: 'me', name: u.name || u.email, role: u.designation || '', dept: u.company || '', loc: '', pay: 0, email: u.email };
     S.me = 'me';
-    S.viewRole = u.isAdmin ? 'Admin' : 'HR';
+    /* NUI-47: the role comes from the account (checked again on the server); only an admin can preview other roles */
+    S.realRole = u.role || (u.isAdmin ? 'Admin' : 'HR');
+    S.viewRole = S.realRole;
     await loadStaff(); /* NUI-2 */
     await Promise.all(loaders.map(fn => fn())); /* NUI-4 */
     markSample();
     return true;
   }
 
-  return { get, post, boot, LIVE, PARTIAL, isLive, loadStaff, register };
+  return { get, post, patch, boot, LIVE, PARTIAL, isLive, loadStaff, register };
 })();

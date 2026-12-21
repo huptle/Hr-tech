@@ -1,13 +1,14 @@
 // NUI-9: mark an approved claim as paid (cash Payment Entry). Admin only.
+import { apiAccess } from "@/lib/access"; // NUI-47
 import { NextResponse } from "next/server";
-import { apiAdmin, apiError } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
 import { FrappeError } from "@/lib/frappe";
 import { payClaim } from "@/lib/expenses";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await apiAdmin();
+  const user = await apiAccess("payroll"); // NUI-47
   if (user instanceof NextResponse) return user;
   const { id } = await params;
   try {

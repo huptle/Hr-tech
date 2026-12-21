@@ -1,6 +1,7 @@
 // NUI-8: add a candidate to a job's pipeline.
+import { apiAccess } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
 import { scopeFromUser } from "@/lib/hr-scope";
 import { addCandidate } from "@/lib/talent";
 import { refreshPortal, talentFail, text } from "../_shared";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess("edit"); // NUI-47
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const input = { jobId: text(b.jobId, 40), name: text(b.name), email: text(b.email).toLowerCase(), phone: text(b.phone, 30), location: text(b.location), notes: text(b.notes, 4000) };

@@ -6,15 +6,16 @@ const {S,$,esc,btn,card,open,close,toast,actions:A,hooks,modules} = HX;
 const api = () => window.HuptleAPI;
 const isAdmin = () => !!(S.live && S.live.user && S.live.user.isAdmin);
 
-const usersCard = () => card('HR users', isAdmin()
+const usersCard = () => card('Users and roles', isAdmin() /* NUI-47 */
   ? `<div class="toolbar">${btn('+ Invite by email','invite-new','','pri')}${btn('Add with temporary password','user-new')}<span class="muted">Accounts are invite-only. An invite sends a one-time link (7 days); the person sets their own password.</span></div><div id="nui-users"><div class="empty">Loading…</div></div><h3 style="margin-top:18px">Invitations</h3><div id="nui-invites"><div class="empty">Loading…</div></div>` /* NUI-15 */
   : '<p class="muted">Only an admin can add or reset HR users.</p>');
 
 async function loadUsers() {
   const box = $('#nui-users'); if (!box) return;
   try {
-    const { users } = await api().get('/api/v1/users');
-    box.innerHTML = HX.table(['Name','Email','Designation','Access','Added',''], users.map(u => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${esc(u.designation)}</td><td>${HX.pill(u.isAdmin ? 'Admin' : 'HR', u.isAdmin ? 'good' : '')}</td><td class="muted">${esc(String(u.createdAt).slice(0,10))}</td><td>${btn('Reset password','user-reset',u.id + '|' + u.email,'sm')}</td></tr>`));
+    const { users, roles = ['Admin','HR','Manager','Employee'] } = await api().get('/api/v1/users');
+    /* NUI-47: the role decides what each person sees and can do (checked on the server too) */
+    box.innerHTML = '<p class="muted">Employee: own records only. Manager: also approves their direct reports. HR: everyone, no payroll run. Admin: everything.</p>' + HX.table(['Name','Email','Designation','Role','Added',''], users.map(u => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${esc(u.designation)}</td><td><select data-in="user-role" data-id="${esc(u.id)}" aria-label="Role for ${esc(u.name)}">${roles.map(r => `<option ${r === u.access ? 'selected' : ''}>${r}</option>`).join('')}</select></td><td class="muted">${esc(String(u.createdAt).slice(0,10))}</td><td>${btn('Reset password','user-reset',u.id + '|' + u.email,'sm')}</td></tr>`));
   } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
 
@@ -42,7 +43,8 @@ A['invite-new'] = () => {
   open(`<h2>Invite by email</h2><form id="invform">
     <label class="f">Email<input name="email" type="email" required maxlength="160" placeholder="name@company.com"></label>
     <label class="f">Name (optional)<input name="name" maxlength="120"></label>
-    <p class="muted">They get HR access (not admin). The link works once and expires in 7 days.</p>
+    <label class="f">Role<select name="access"><option>Employee</option><option>Manager</option><option>HR</option></select></label><!-- NUI-47 -->
+    <p class="muted">The link works once and expires in 7 days. Admin access can be given after they join.</p>
     <div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Send invite</button></div></form>`);
   $('#invform').onsubmit = async e => {
     e.preventDefault(); const b = e.target.querySelector('.btn.pri'); b.disabled = true;
@@ -70,19 +72,26 @@ const showTemp = (email, pw) => {
 A['pw-copy'] = () => navigator.clipboard?.writeText($('#nui-pw').textContent).then(() => toast('Copied'), () => toast('Could not copy'));
 
 A['user-new'] = () => {
-  open(`<h2>Add HR user</h2><form id="userform">
+  open(`<h2>Add user</h2><form id="userform">
     <label class="f">Full name<input name="name" required maxlength="120"></label>
     <label class="f">Work email<input name="email" type="email" required maxlength="160"></label>
     <label class="f">Designation<input name="designation" maxlength="80" value="HR Manager"></label>
-    <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="isAdmin" style="width:auto"> Admin (can add users)</label>
+    <label class="f">Role<select name="access"><option>Employee</option><option>Manager</option><option>HR</option><option>Admin</option></select></label><!-- NUI-47 -->
     <div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Add user</button></div></form>`);
   $('#userform').onsubmit = async e => {
     e.preventDefault();
     const b = e.target.querySelector('.btn.pri'); b.disabled = true;
-    const v = Object.fromEntries(new FormData(e.target)); v.isAdmin = !!v.isAdmin;
+    const v = Object.fromEntries(new FormData(e.target)); v.isAdmin = v.access === 'Admin';
     try { const r = await api().post('/api/v1/users', v); showTemp(r.user.email, r.tempPassword); loadUsers(); }
     catch (err) { b.disabled = false; toast(err.message); }
   };
+};
+
+/* NUI-47: change a person's role */
+HX.inputs['user-role'] = async (v, el, type) => {
+  if (type !== 'change') return;
+  try { await api().patch(`/api/v1/users/${encodeURIComponent(el.dataset.id)}`, { access: v }); toast(`Role changed to ${v}`); }
+  catch (e) { toast(e.message); loadUsers(); }
 };
 
 A['user-reset'] = async arg => {
@@ -111,7 +120,7 @@ A['pw-change'] = () => {
 const platform = modules.find(m => m.id === 'platform');
 if (platform) {
   const matrix = platform.tabs[1][1];
-  platform.tabs[1][1] = () => usersCard() + '<div style="height:16px"></div>' + matrix().replace('Permission matrix', 'Permission matrix · preview, not enforced yet');
+  platform.tabs[1][1] = () => usersCard() + '<div style="height:16px"></div>' + matrix().replace('Permission matrix', 'Permission matrix · the server enforces the default rules; changes here are not saved yet') /* NUI-47 */;
 }
 hooks.push((animate, view, key) => { if (key === 'platform:1' && isAdmin()) { loadUsers(); loadInvites(); } }); /* NUI-15: invitations too */
 })();

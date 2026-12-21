@@ -41,7 +41,7 @@ if (window.HX) {
     const el = document.createElement('div');
     el.id = 'acct'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Account');
     el.innerHTML = `<div class="who">${av(me.name, true)}<span><b>${esc(me.name)}</b><small>${esc(me.role)} · ${esc(me.dept)}</small><small>${esc(s ? s.email : '')}</small></span></div>
-      <div class="role">Viewing as <b>${esc(S.viewRole)}</b></div>
+      <div class="role">Your role: <b>${esc(S.realRole || S.viewRole)}</b>${S.realRole === 'Admin' && S.viewRole !== 'Admin' ? ` · previewing <b>${esc(S.viewRole)}</b>` : ''}</div><!-- NUI-47 -->
       <div class="sep"></div>
       ${item('user', 'My profile', 'profile', S.me)}
       ${S.viewRole === 'Admin' ? item('shield', 'Security and audit log', 'go', 'platform:3') : ''}

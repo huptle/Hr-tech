@@ -16,14 +16,14 @@ const trayHtml = () => {
   if (!tray) return '';
   const tiles = tray === 'new'
     ? QUICK.map(([l,a,i]) => `<button data-act="${a}" data-close>${icon(i)}<span><b>${l}</b></span></button>`)
-    : modules.filter(m => m.group === tray).map(m => { const n = m.badge?.(); return `<a href="#/${m.id}" data-close>${icon(m.icon)}<span><b>${m.title}${n ? ` · ${n}` : ''}</b><small>${m.desc}</small></span></a>`; });
+    : modules.filter(m => m.group === tray && HX.canSeeModule?.(m) !== false).map(m => /* NUI-47 */ { const n = m.badge?.(); return `<a href="#/${m.id}" data-close>${icon(m.icon)}<span><b>${m.title}${n ? ` · ${n}` : ''}</b><small>${m.desc}</small></span></a>`; });
   return `<div class="tray"><span class="eyebrow">${tray === 'new' ? 'Create' : tray}</span><div class="tiles">${tiles.join('')}</div></div>`;
 };
 function draw() {
   const m = here();
   const item = (key, label, ic, on, count) => `<button data-dock="${key}" class="${tray === key ? 'open' : on ? 'on' : ''}" ${key === 'Overview' ? '' : `aria-expanded="${tray === key}"`}>${icon(ic)}${label}${count ? `<em>${count}</em>` : ''}</button>`;
-  dock.innerHTML = trayHtml() + `<div class="dockbar">${GROUPS.map(([g,label,ic]) => item(g, label, ic, m.group === g,
-    modules.filter(x => x.group === g).reduce((a,x) => a + (x.badge?.() || 0), 0))).join('')}<i></i>${item('new','New','plus')}</div>`;
+  dock.innerHTML = trayHtml() + `<div class="dockbar">${GROUPS.filter(([g]) => g === 'Overview' || modules.some(x => x.group === g && HX.canSeeModule?.(x) !== false)).map( /* NUI-47 */([g,label,ic]) => item(g, label, ic, m.group === g,
+    modules.filter(x => x.group === g && HX.canSeeModule?.(x) !== false).reduce((a,x) => a + (x.badge?.() || 0), 0))).join('')}<i></i>${item('new','New','plus')}</div>`;
 }
 const setTray = key => { if (tray === key) return; tray = key; draw(); };
 document.addEventListener('click', e => {

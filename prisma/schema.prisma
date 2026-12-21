@@ -17,6 +17,7 @@ model HrUser {
   company      String     @default("")
   phone        String     @default("")
   isAdmin      Boolean    @default(false)
+  access       String     @default("") // NUI-47: Admin, HR, Manager or Employee ("" = before NUI-47: Admin if isAdmin, else HR)
   googleAccessToken  String @default("")
   googleRefreshToken String @default("")
   googleTokenExpiry  DateTime?
@@ -241,6 +242,7 @@ model HrInvite {
   tokenHash     String    @unique
   invitedById   String?
   invitedByName String    @default("")
+  access        String    @default("Employee") // NUI-47: role the new account gets
   expiresAt     DateTime
   acceptedAt    DateTime?
   revokedAt     DateTime?
@@ -422,4 +424,27 @@ model HrPreboard {
   createdAt     DateTime  @default(now())
 
   @@index([company, emp])
+}
+
+/// NUI-51: how an employee works, set by HR on the employee's profile. Clock-in is only for Remote employees.
+model EmployeeWorkMode {
+  company   String
+  employee  String   // HR backend employee id, e.g. HR-EMP-00004
+  mode      String   @default("On-site") // On-site, Hybrid or Remote
+  updatedAt DateTime @default(now()) @updatedAt
+  updatedBy String   @default("")
+
+  @@id([company, employee])
+}
+
+/// NUI-50: goal details the HR backend's Goal has no field for (type, KPIs/targets, OKR link, improvement plan).
+model GoalDetail {
+  goalId    String   @id // HR backend Goal id
+  company   String   @default("")
+  kind      String   @default("Individual") // Individual or Team
+  kpis      String   @default("")
+  okr       String   @default("")
+  plan      String   @default("")
+  updatedBy String   @default("")
+  updatedAt DateTime @default(now()) @updatedAt
 }

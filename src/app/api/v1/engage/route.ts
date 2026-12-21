@@ -1,6 +1,7 @@
 // NUI-19: Engagement and the policy library. GET loads everything; POST {action, ...} makes one change.
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
+import { apiAccess, denyAction } from "@/lib/access"; // NUI-47
 import { celebrations } from "@/lib/changes";
 import {
   EngageError, FILE_TYPES, MAX_FILE, ackPolicy, announce, answerSurvey, closeSurvey, createSurvey, engageData, giveKudos,
@@ -17,7 +18,7 @@ const fail = (err: unknown) => {
 };
 
 export async function GET() {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
     // birthdays and anniversaries come from the HR backend; the rest still loads if it is not reachable
@@ -29,9 +30,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  { const denied = await denyAction(user, { "ann-new": "edit", "ann-status": "edit", "survey-new": "edit", "survey-status": "edit", "policy-save": "edit", "policy-retire": "edit", "kudos-remove": "edit" }, b.action, b.employee); if (denied) return denied; } // NUI-47
   const id = text(b.id, 40);
   try {
     switch (b.action) {

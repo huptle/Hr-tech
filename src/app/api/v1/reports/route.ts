@@ -1,6 +1,7 @@
 // NUI-21: report library. GET lists the reports; GET ?id=<report>&from=YYYY-MM-DD&to=YYYY-MM-DD runs one.
+import { apiAccess } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
 import { FrappeError } from "@/lib/frappe";
 import { catalogue, runReport } from "@/lib/reports";
 
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess("view"); // NUI-47
   if (user instanceof NextResponse) return user;
   const q = req.nextUrl.searchParams;
   const id = q.get("id");

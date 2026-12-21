@@ -25,7 +25,8 @@ export async function POST(req: NextRequest) {
   const name = typeof b.name === "string" ? b.name.trim().slice(0, 120) : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return apiError("Enter a valid email.");
   try {
-    return NextResponse.json(await invite({ email, name }, admin, originOf(req)), { status: 201 });
+    const access = ["HR", "Manager", "Employee"].includes(String(b.access)) ? String(b.access) : "Employee"; // NUI-47
+    return NextResponse.json(await invite({ email, name, access }, admin, originOf(req)), { status: 201 });
   } catch (err) {
     return inviteFail(err, "");
   }

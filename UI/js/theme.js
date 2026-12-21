@@ -19,10 +19,15 @@ const waiting = () => [
   ...S.trips.map((t,i) => ({t,i})).filter(x => x.t.status === 'Pending' && x.t.emp !== S.me /* NUI-9 */).map(({t,i}) => ({tag:'Travel', name:t.who, card:t.when, title:`Trip to ${t.to}`, text:'Needs approval before booking.', yes:`trip-ok|${i}`})),
 ];
 const cell = (tag, name, card, title, text, foot) => `<article class="cell"><div class="float"><span class="who">${av(name)}<span><b>${esc(name)}</b><small>${esc(card)}</small></span></span><div class="foot">${foot}</div></div><span class="eyebrow">${tag}</span><h4>${esc(title)}</h4><p>${esc(text)}</p></article>`;
-const teamCells = () => waiting().map(w => cell(w.tag, w.name, w.card, w.title, w.text, btn('Approve','quick',w.yes,'sm pri') + (w.no ? btn('Reject','quick',w.no,'sm') : ''))).join('') || '<div class="empty">🎉 All caught up. Nothing is waiting for you.</div>';
+/* NUI-48: the approval cards get a plain heading with the count, and at most 6 cards with "View all" to the approval centre */
+const SHOW = 6;
+const teamHead = () => { if (HX.can && !HX.can('approve')) return ''; const n = waiting().length, first = person(S.me).name.split(' ')[0];
+  return `<div class="row" style="margin:0 0 12px;gap:12px"><span class="grow"><b style="font-size:17px">${n ? `Hi ${esc(first)}, you have ${n} item${n === 1 ? '' : 's'} pending your approval` : `Hi ${esc(first)}, nothing is waiting for your approval`}</b></span>${n ? btn(n > SHOW ? `View all (${n})` : 'View all', 'approvals', '', 'sm') : ''}</div>`; };
+const teamCells = () => waiting().slice(0, SHOW).map(w => cell(w.tag, w.name, w.card, w.title, w.text, btn('Approve','quick',w.yes,'sm pri') + (w.no ? btn('Reject','quick',w.no,'sm') : ''))).join('') || '<div class="empty">🎉 All caught up. Nothing is waiting for you.</div>';
 const myCells = () => {
   /* NUI-4: live balances use the leave types from the HR backend, so "Annual" may not exist */
-  const lb = Object.entries(S.leaveBal)[0], me = person(S.me).name, left = lb ? `${lb[1].total - lb[1].used} ${lb[0]} days left` : 'No leave balance yet', goal = S.goals[0];
+  /* NUI-48: every leave type with days left, not only the first one */
+  const lbs = Object.entries(S.leaveBal), me = person(S.me).name, left = lbs.length ? lbs.map(([k, b]) => `${k.replace(/ Leave$/, '')} ${b.total - b.used}`).join(' · ') + ' left' : 'No leave balance yet', goal = S.goals[0];
   return cell('Leave', me, left, 'Plan some time off', 'Weekends and holidays are not counted.', btn('Apply','leave-new','','sm pri'))
     + cell('Pay', me, 'November 2026', 'Your payslip is ready', 'See earnings and deductions.', btn('View payslip','payslip',S.me,'sm pri'))
     + (goal ? cell('Goals', me, `${goal.p}% complete`, goal.t, 'Update progress as it moves.', btn('Update','go','performance:0','sm pri'))
@@ -41,17 +46,18 @@ const preview = () => { const [big,label,rows,to] = EXPLORE[open][3](), max = Ma
   return `<div class="big">${big}</div><p class="muted">${label}</p><div style="margin:16px 0">${rows.map(([l,v]) => `<div class="row"><span style="width:45%">${esc(l)}</span><span class="grow">${bar(v / max * 100)}</span></div>`).join('')}</div>${btn('Open →','go',to,'pri')}`; };
 
 function home() {
+  if (HX.can && !HX.can('approve')) view = 'me'; /* NUI-48 */
   if (!exploreOk(open)) open = EXPLORE.findIndex((_, k) => exploreOk(k));
   const n = waiting().length, me = person(S.me), first = me.name.split(' ')[0], h = new Date().getHours();
   const nums = [['Leave requests', S.leaves.filter(l => l.status === 'Pending').length, 'leave:1'], ['Expense claims', S.claims.filter(c => c.status === 'Pending').length, 'expenses:0'],
     ['Open tickets', S.tickets.filter(t => t.status !== 'Resolved').length, 'service:1'], ['People', (S.staff || S.people).length /* NUI-11: live headcount */, 'core:0']];
   return `<section class="hello${HX.hupiOn && HX.hupiOn() ? ' compact' : ''}">
-    <div class="seg"><span>Home for</span>${[['team','My team'],['me','Me']].map(([k,l]) => `<button class="${view===k?'on':''}" data-act="home-view" data-arg="${k}" aria-pressed="${view===k}">${l}</button>`).join('')}</div>
+    ${HX.can && !HX.can('approve') ? '' /* NUI-48: employees only have their own home */ : `<div class="seg"><span>Home for</span>${[['team','My team'],['me','Me']].map(([k,l]) => `<button class="${view===k?'on':''}" data-act="home-view" data-arg="${k}" aria-pressed="${view===k}">${l}</button>`).join('')}</div>`}
     ${HX.hupiOn && HX.hupiOn() ? '' /* NUI-25: with Hupi on, the greeting and suggestions live in Hupi's briefing */ : `<h1>Good ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}, ${esc(first)}.<em>${n ? n : 'No'} thing${n === 1 ? '' : 's'}${av(me.name)}waiting.</em></h1>
     <p>Approve requests, run payroll and look after your people, without hunting through menus.</p>`}
-    <div class="cta"><button class="btn go" data-act="punch"><b>→</b>${S.clockedAt ? 'Clock out' : 'Clock in'}<span class="mono-time js-timer">${HX.home.elapsed()}</span></button>${btn('Apply for leave','leave-new')}</div>
+    <div class="cta">${HX.canClock?.() === false ? '' /* NUI-51: clock-in is for remote employees */ : `<button class="btn go" data-act="punch"><b>→</b>${S.clockedAt ? 'Clock out' : 'Clock in'}<span class="mono-time js-timer">${HX.home.elapsed()}</span></button>`}${btn('Apply for leave','leave-new')}</div>
   </section>
-  <div class="wrap"><div class="bento">${view === 'team' ? teamCells() : myCells()}${view === 'team' && n % 3 ? Array(3 - n % 3).fill('<div class="cell"></div>').join('') : ''}</div></div>
+  <div class="wrap">${view === 'team' ? teamHead() : ''}<div class="bento">${view === 'team' ? teamCells() : myCells()}${view === 'team' && Math.min(n, SHOW) % 3 ? Array(3 - Math.min(n, SHOW) % 3).fill('<div class="cell"></div>').join('') : ''}</div></div>
   <section class="band"><div class="wrap"><h2>Your company today.<br>One screen, no digging.</h2><div class="nums">${nums.map(([k,v,to]) => `<button data-act="go" data-arg="${to}"><strong>${v}</strong><span>${k} →</span></button>`).join('')}</div></div></section>
   <section class="wrap sect"><span class="eyebrow">Explore</span><h2>Everything HR does.<br>Pick a thread.</h2>
     <div class="explore"><div class="acc">${EXPLORE.map(([t,i,d],k) => !exploreOk(k) ? '' : `<div class="${k===open?'on':''}"><button class="h" data-act="explore" data-arg="${k}" aria-expanded="${k===open}">${icon(i)}${t}</button><div class="more">${d}</div></div>`).join('')}</div><div class="preview">${preview()}</div></div></section>

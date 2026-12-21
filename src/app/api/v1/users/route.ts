@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
 import { apiAdmin, apiError, tempPassword } from "@/lib/api-user";
+import { ROLES, roleOf } from "@/lib/access"; // NUI-47
 
 export const dynamic = "force-dynamic";
 
@@ -11,10 +12,13 @@ export async function GET() {
   if (admin instanceof NextResponse) return admin;
   const users = await prisma.hrUser.findMany({
     where: { NOT: { role: { equals: "broker", mode: "insensitive" } } },
-    select: { id: true, name: true, email: true, designation: true, isAdmin: true, createdAt: true },
     orderBy: { createdAt: "asc" },
   });
-  return NextResponse.json({ users });
+  // NUI-47: each account's access role (accounts from before NUI-47 show the role they get today)
+  return NextResponse.json({
+    roles: ROLES,
+    users: users.map((u) => ({ id: u.id, name: u.name, email: u.email, designation: u.designation, isAdmin: u.isAdmin, createdAt: u.createdAt, access: roleOf(u as typeof u & { access?: string }) })),
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -25,7 +29,9 @@ export async function POST(req: NextRequest) {
   const name = typeof b.name === "string" ? b.name.trim().slice(0, 120) : "";
   const email = typeof b.email === "string" ? b.email.trim().toLowerCase().slice(0, 160) : "";
   const designation = (typeof b.designation === "string" ? b.designation.trim().slice(0, 80) : "") || "HR Manager";
-  const isAdmin = b.isAdmin === true || b.isAdmin === "on" || b.isAdmin === "true";
+  // NUI-47: the access role decides what the person can see; "Admin" also sets isAdmin
+  const access = (ROLES as readonly string[]).includes(String(b.access)) ? String(b.access) : (b.isAdmin === true || b.isAdmin === "on" || b.isAdmin === "true" ? "Admin" : "Employee");
+  const isAdmin = access === "Admin";
 
   if (name.length < 2) return apiError("Enter the person's name.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return apiError("Enter a valid work email.");
@@ -33,7 +39,7 @@ export async function POST(req: NextRequest) {
 
   const password = tempPassword();
   const user = await prisma.hrUser.create({
-    data: { name, email, passwordHash: await hashPassword(password), role: designation, designation, company: admin.company, isAdmin },
+    data: { name, email, passwordHash: await hashPassword(password), role: designation, designation, company: admin.company, isAdmin, access } as Parameters<typeof prisma.hrUser.create>[0]["data"],
     select: { id: true, name: true, email: true },
   });
   // The temporary password is returned once so the admin can pass it on; it is never stored in plain text.

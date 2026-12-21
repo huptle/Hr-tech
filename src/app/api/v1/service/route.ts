@@ -1,6 +1,7 @@
 // NUI-12: HR helpdesk tickets. GET lists them; POST {action: "new" | "move", ...}.
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
+import { apiAccess, can, denyAction } from "@/lib/access"; // NUI-47
 import { FrappeError } from "@/lib/frappe";
 import { moveTicket, raiseTicket, serviceData } from "@/lib/insights";
 
@@ -13,19 +14,22 @@ const fail = (err: unknown) => {
 };
 
 export async function GET() {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
-    return NextResponse.json(await serviceData(user.email));
+    const d = await serviceData(user.email);
+    // NUI-47: HR tickets can be confidential: only HR and Admin see everyone's, others only their own
+    return NextResponse.json(can(user, "edit") ? d : { ...d, tickets: d.tickets.filter((t) => d.meId && t.emp === d.meId) });
   } catch (err) {
     return fail(err);
   }
 }
 
 export async function POST(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  { const denied = await denyAction(user, { new: "self", move: "edit" }, b.action, b.employee); if (denied) return denied; } // NUI-47
   try {
     if (b.action === "new") {
       const input = { employee: text(b.employee), subject: text(b.subject), category: text(b.category), description: text(b.description, 4000) };

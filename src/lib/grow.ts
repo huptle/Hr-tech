@@ -2,6 +2,7 @@
 import "server-only";
 
 import { FrappeError, getDoc, getList, insertDoc, updateDoc } from "@/lib/frappe";
+import { prisma } from "@/lib/prisma";
 import { employeeForEmail } from "@/lib/leave";
 import { listCompanies } from "@/lib/core-hr";
 import { dayInTz } from "@/lib/attendance";
@@ -21,7 +22,22 @@ async function company(): Promise<string> {
   return name;
 }
 
-type Goal = { name: string; goal_name: string; employee: string; employee_name: string; progress: number; status: string; start_date: string; end_date: string | null };
+type Goal = { name: string; goal_name: string; employee: string; employee_name: string; progress: number; status: string; start_date: string; end_date: string | null; description: string | null; kra: string | null; appraisal_cycle: string | null };
+/** NUI-50: details kept in our database (the HR backend's Goal has no field for them). */
+type Detail = { goalId: string; kind: string; kpis: string; okr: string; plan: string };
+const plain = (h: string | null) => (h || "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\n{3,}/g, "\n\n").trim();
+const html = (t: string) => t.split(/\n/).map((l) => `<p>${l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>`).join("");
+async function details(ids: string[]): Promise<Map<string, Detail>> {
+  if (!ids.length) return new Map();
+  try {
+    const rows = await prisma.$queryRaw<Detail[]>`SELECT "goalId", kind, kpis, okr, plan FROM "GoalDetail" WHERE "goalId" = ANY(${ids})`;
+    return new Map(rows.map((r) => [r.goalId, r]));
+  } catch (err) { console.error("[grow] goal details", err); return new Map(); }
+}
+async function saveDetail(goalId: string, company: string, d: { kind: string; kpis: string; okr: string; plan: string }, by: string) {
+  await prisma.$executeRaw`INSERT INTO "GoalDetail" ("goalId", company, kind, kpis, okr, plan, "updatedBy", "updatedAt") VALUES (${goalId}, ${company}, ${d.kind}, ${d.kpis}, ${d.okr}, ${d.plan}, ${by}, NOW())
+    ON CONFLICT ("goalId") DO UPDATE SET kind = EXCLUDED.kind, kpis = EXCLUDED.kpis, okr = EXCLUDED.okr, plan = EXCLUDED.plan, "updatedBy" = EXCLUDED."updatedBy", "updatedAt" = NOW()`;
+}
 type Cycle = { name: string; cycle_name: string; status: string; start_date: string; end_date: string };
 type EventRow = { name: string; event_name: string; type: string; level: string | null; event_status: string; start_time: string; end_time: string; location: string; trainer_name: string | null; docstatus: number };
 type EventDoc = EventRow & { employees?: { name: string; employee: string; employee_name: string; status: string }[] };
@@ -34,20 +50,26 @@ const toRating = (level: number) => Math.max(1, Math.min(4, level)) / 5;
 export async function growData(email: string) {
   const [me, goals, cycles, appraisals, events, skills, maps] = await Promise.all([
     employeeForEmail(email),
-    getList<Goal>("Goal", { fields: ["name", "goal_name", "employee", "employee_name", "progress", "status", "start_date", "end_date"], filters: [["is_group", "=", 0], ["status", "not in", ["Archived", "Closed"]]], orderBy: "employee_name asc, creation asc", limit: 500 }),
+    getList<Goal>("Goal", { fields: ["name", "goal_name", "employee", "employee_name", "progress", "status", "start_date", "end_date", "description", "kra", "appraisal_cycle"], filters: [["is_group", "=", 0], ["status", "not in", ["Archived", "Closed"]]], orderBy: "employee_name asc, creation asc", limit: 500 }),
     getList<Cycle>("Appraisal Cycle", { fields: ["name", "cycle_name", "status", "start_date", "end_date"], orderBy: "start_date desc", limit: 10 }),
     getList<{ appraisal_cycle: string; docstatus: number }>("Appraisal", { fields: ["appraisal_cycle", "docstatus"], filters: [["docstatus", "!=", 2]], limit: 0 }),
     getList<EventRow>("Training Event", { fields: ["name", "event_name", "type", "level", "event_status", "start_time", "end_time", "location", "trainer_name", "docstatus"], filters: [["docstatus", "!=", 2], ["event_status", "!=", "Cancelled"]], orderBy: "start_time desc", limit: 30 }),
     getList<{ name: string }>("Skill", { fields: ["name"], orderBy: "name asc", limit: 50 }),
     getList<{ name: string }>("Employee Skill Map", { fields: ["name"], limit: 300 }),
   ]);
+  const extra = await details(goals.map((g) => g.name)); // NUI-50
   const [eventDocs, mapDocs] = await Promise.all([
     mapLimit(events, 6, (e) => getDoc<EventDoc>("Training Event", e.name)),
     mapLimit(maps, 6, (m) => getDoc<SkillMap>("Employee Skill Map", m.name)),
   ]);
   return {
     meId: me?.name ?? null,
-    goals: goals.map((g) => ({ id: g.name, t: g.goal_name, emp: g.employee, empName: g.employee_name, p: Math.round(g.progress || 0), status: g.status || "Pending", due: g.end_date || "" })),
+    goals: goals.map((g) => {
+      const x = extra.get(g.name);
+      return { id: g.name, t: g.goal_name, emp: g.employee, empName: g.employee_name, p: Math.round(g.progress || 0), status: g.status || "Pending", due: g.end_date || "",
+        start: g.start_date || "", about: plain(g.description), kra: g.kra || "", cycle: g.appraisal_cycle || "", // NUI-50
+        kind: x?.kind || "Individual", kpis: x?.kpis || "", okr: x?.okr || "", plan: x?.plan || "" };
+    }),
     cycles: cycles.map((c) => {
       const list = appraisals.filter((a) => a.appraisal_cycle === c.name);
       return { id: c.name, name: c.cycle_name, status: c.status, start: c.start_date, end: c.end_date, appraisals: list.length, submitted: list.filter((a) => a.docstatus === 1).length };
@@ -62,10 +84,19 @@ export async function growData(email: string) {
 }
 
 /* ---------- goals ---------- */
-export async function createGoal(input: { employee: string; name: string; due: string }) {
+export type GoalInput = { employee: string; name: string; due: string; start?: string; about?: string; kind?: string; kpis?: string; okr?: string; plan?: string };
+export async function createGoal(input: GoalInput, by = "") {
   const emp = await getDoc<{ name: string; company: string }>("Employee", input.employee);
-  const g = await insertDoc<{ name: string }>("Goal", { goal_name: input.name, employee: emp.name, company: emp.company, start_date: dayInTz(), end_date: input.due || undefined, progress: 0, status: "Pending" });
+  const g = await insertDoc<{ name: string }>("Goal", { goal_name: input.name, employee: emp.name, company: emp.company, start_date: input.start || dayInTz(), end_date: input.due || undefined, progress: 0, status: "Pending", description: input.about ? html(input.about) : undefined });
+  // NUI-50: type, KPIs, OKR and improvement plan
+  if (input.kind || input.kpis || input.okr || input.plan) await saveDetail(g.name, emp.company, { kind: input.kind === "Team" ? "Team" : "Individual", kpis: input.kpis || "", okr: input.okr || "", plan: input.plan || "" }, by);
   return g.name;
+}
+/** NUI-50: change a goal's text, dates and details. */
+export async function editGoal(id: string, input: Omit<GoalInput, "employee">, by = "") {
+  const g = await getDoc<{ company: string; start_date: string }>("Goal", id);
+  await updateDoc("Goal", id, { goal_name: input.name, start_date: input.start || g.start_date, end_date: input.due || null, description: html(input.about || "") });
+  await saveDetail(id, g.company, { kind: input.kind === "Team" ? "Team" : "Individual", kpis: input.kpis || "", okr: input.okr || "", plan: input.plan || "" }, by);
 }
 export async function setGoalProgress(id: string, progress: number) {
   const p = Math.max(0, Math.min(100, Math.round(progress)));

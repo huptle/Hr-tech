@@ -1,13 +1,14 @@
 // NUI-12: people analytics (headcount, hires and exits) from the employee records.
+import { apiAccess } from "@/lib/access"; // NUI-47
 import { NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
 import { FrappeError } from "@/lib/frappe";
 import { analyticsData } from "@/lib/insights";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const user = await apiUser();
+  const user = await apiAccess("view"); // NUI-47
   if (user instanceof NextResponse) return user;
   try {
     return NextResponse.json(await analyticsData());

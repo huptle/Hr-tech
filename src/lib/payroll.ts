@@ -103,3 +103,29 @@ export async function payslip(id: string) {
     gross: s.gross_pay, totalDeductions: s.total_deduction, net: s.net_pay, status: s.docstatus === 1 ? "Submitted" : "Draft",
   };
 }
+
+/* ---------- NUI-49: one employee's pay history ---------- */
+// Every published payslip (newest first), the employee's joining date and current designation, promotions and
+// salary changes (each salary structure assignment is a revision; the change is shown against the one before).
+export async function payHistory(employee: string) {
+  type Emp = { name: string; employee_name: string; designation: string | null; department: string | null; date_of_joining: string | null; grade: string | null; company: string };
+  type Promo = { name: string; promotion_date: string; promotion_details?: { property: string; current: string; new: string }[] };
+  type Ssa = { name: string; from_date: string; base: number; salary_structure: string };
+  const [emp, slips, promos, ssas] = await Promise.all([
+    getDoc<Emp>("Employee", employee),
+    getList<Slip>("Salary Slip", { fields: ["name", "employee", "employee_name", "gross_pay", "total_deduction", "net_pay", "docstatus", "start_date", "end_date"], filters: [["employee", "=", employee], ["docstatus", "=", 1]], orderBy: "start_date desc", limit: 120 }),
+    getList<{ name: string }>("Employee Promotion", { fields: ["name"], filters: [["employee", "=", employee], ["docstatus", "=", 1]], orderBy: "promotion_date desc", limit: 20 }),
+    getList<Ssa>("Salary Structure Assignment", { fields: ["name", "from_date", "base", "salary_structure"], filters: [["employee", "=", employee], ["docstatus", "=", 1]], orderBy: "from_date asc", limit: 50 }),
+  ]);
+  const promoDocs = await Promise.all(promos.map((p) => getDoc<Promo>("Employee Promotion", p.name)));
+  const increments = ssas.map((a, i) => {
+    const before = i > 0 ? Number(ssas[i - 1].base) || 0 : null, now = Number(a.base) || 0;
+    return { from: a.from_date, base: now, structure: a.salary_structure, change: before === null ? null : now - before, pct: before ? Math.round(((now - before) / before) * 1000) / 10 : null };
+  }).reverse();
+  return {
+    profile: { id: emp.name, name: emp.employee_name, designation: emp.designation || "", department: emp.department || "", joined: emp.date_of_joining || "", grade: emp.grade || "" },
+    slips: slips.map((s) => ({ id: s.name, from: s.start_date, to: s.end_date, gross: s.gross_pay, deductions: s.total_deduction, net: s.net_pay })),
+    promotions: promoDocs.map((p) => ({ date: p.promotion_date, changes: (p.promotion_details || []).map((d) => ({ what: d.property, from: d.current, to: d.new })) })),
+    increments,
+  };
+}

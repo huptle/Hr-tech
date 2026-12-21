@@ -1,6 +1,7 @@
 // NUI-6: assign a shift to an employee (Frappe "Shift Assignment", submitted).
+import { apiAccess } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
 import { FrappeError } from "@/lib/frappe";
 import { assignShift } from "@/lib/attendance";
 
@@ -9,7 +10,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const text = (v: unknown, max = 140) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 export async function POST(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess("edit"); // NUI-47
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const input = { employee: text(b.employee), shift_type: text(b.shift_type), start_date: text(b.start_date, 10), end_date: text(b.end_date, 10) };

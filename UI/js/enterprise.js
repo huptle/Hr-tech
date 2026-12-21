@@ -140,8 +140,9 @@ modules.forEach(m => {
 });
 
 /* ---------- role switcher and screen extras ---------- */
-HX.topExtra = () => `<label class="rolepick"><span>Viewing as</span><select data-in="role" aria-label="Viewing as role">${S.roles.map(r => `<option ${r === S.viewRole ? 'selected' : ''}>${r}</option>`).join('')}</select></label>`;
-I.role = v => { if (v === S.viewRole) return; S.viewRole = v; log(`Switched view to ${v}`); close(); refresh(true); };
+/* NUI-47: only an admin sees this, to check what each role sees; everyone else simply has their own role */
+HX.topExtra = () => S.realRole !== 'Admin' ? '' : `<label class="rolepick"><span>Preview as</span><select data-in="role" aria-label="Viewing as role">${S.roles.map(r => `<option ${r === S.viewRole ? 'selected' : ''}>${r}</option>`).join('')}</select></label>`;
+I.role = v => { if (S.realRole !== 'Admin' || v === S.viewRole) return; S.viewRole = v; log(`Switched view to ${v}`); close(); refresh(true); };
 
 hooks.push((animate, view) => {
   const home = (location.hash.slice(2) || 'home') === 'home';
@@ -221,7 +222,11 @@ hooks.push((animate, view) => {
 /* ---------- make each role's screens read properly ---------- */
 const ACTION_PERM = {}; for (const [perm, names] of Object.entries(GATED_ACTIONS)) names.forEach(n => ACTION_PERM[n] = perm);
 let lastRole = null, lastModule = null;
-const allowedTab = (m, i) => !need(m.id, i) || can(need(m.id, i));
+/* NUI-47: "All features" lists (mostly sample screens) are for HR and Admin only */
+const featureTab = (m, i) => /^All features/.test(m.tabs[i]?.[0] || '');
+const allowedTab = (m, i) => (featureTab(m, i) ? can('edit') : true) && (!need(m.id, i) || can(need(m.id, i)));
+/* a module with no screen this role can open is left out of the menu and search */
+HX.canSeeModule = m => m.id === 'home' || m.tabs.some((t, i) => allowedTab(m, i));
 hooks.push((animate, view, key) => {
   const route = location.hash.slice(2).split('/')[0] || 'home', m = modules.find(x => x.id === route), id = route, home = route === 'home';
   const roleChanged = lastRole !== S.viewRole, entered = lastModule !== id;
@@ -233,6 +238,9 @@ hooks.push((animate, view, key) => {
   }
   /* header buttons the role is not allowed to use are removed, not left to fail on click */
   view.querySelectorAll('.head .actions [data-act]').forEach(b => { const perm = ACTION_PERM[b.dataset.act]; if (perm && !can(perm)) b.remove(); });
+  /* NUI-47: tabs this role can't open are hidden, not shown as "Access restricted" */
+  if (m) view.querySelectorAll('.tabs [data-act=tab]').forEach(b => { if (!allowedTab(m, +b.dataset.arg)) b.remove(); });
+  if (m && !HX.canSeeModule(m) && !home) { location.hash = '#/home'; return; }
   if (m && !allowedTab(m, +HX.ui.tab[m.id] || 0)) view.querySelectorAll('.head .actions').forEach(a => a.replaceChildren());
   if (home) {
     /* a role with no approvals opens Home on its own items, and company-wide numbers need view access */

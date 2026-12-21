@@ -1,6 +1,7 @@
 // NUI-10: journeys (onboarding, probation, transfer, exit) with their checklists.
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, apiUser } from "@/lib/api-user";
+import { apiAccess } from "@/lib/access"; // NUI-47
 import { FrappeError } from "@/lib/frappe";
 import { TYPES, listJourneys, startJourney, type JourneyType } from "@/lib/journeys";
 
@@ -22,7 +23,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess("edit");
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const employee = typeof b.employee === "string" ? b.employee.trim().slice(0, 140) : "";

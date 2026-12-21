@@ -118,6 +118,7 @@ export type CurrentUser = {
   phone: string;
   initials: string;
   isAdmin: boolean;
+  access: string; // NUI-47
   googleConnected: boolean;
   isBroker: boolean;
   brokerProfile?: BrokerProfileInfo | null;
@@ -153,6 +154,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     phone: user.phone,
     initials: initialsFor(user.name),
     isAdmin: user.isAdmin,
+    access: (user as typeof user & { access?: string }).access ?? "", // NUI-47 (field added in schema.prisma)
     googleConnected: Boolean(user.googleRefreshToken || user.googleAccessToken),
     isBroker,
     brokerProfile: user.brokerProfile

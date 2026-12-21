@@ -1,4 +1,5 @@
 // NUI-2: Core HR directory and "Add employee" for the new UI, backed by Frappe HR.
+import { apiAccess } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, apiUser } from "@/lib/api-user";
 import { FrappeError, insertDoc } from "@/lib/frappe";
@@ -26,7 +27,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess("edit"); // NUI-47
   if (user instanceof NextResponse) return user;
 
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;

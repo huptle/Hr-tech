@@ -1,16 +1,17 @@
 // NUI-12: current salary per employee (latest salary structure assignment). Admins see everyone, others only themselves.
+import { apiAccess, can } from "@/lib/access"; // NUI-47
 import { NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
 import { FrappeError } from "@/lib/frappe";
 import { compData } from "@/lib/insights";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
-    return NextResponse.json(await compData(user.email, user.isAdmin));
+    return NextResponse.json(await compData(user.email, can(user, "salary")) /* NUI-47 */);
   } catch (err) {
     if (err instanceof FrappeError) return apiError(err.message, err.status);
     console.error("[api/v1/comp]", err);

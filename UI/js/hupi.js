@@ -349,8 +349,8 @@ function brief() {
     if (certs) add('📜', `${certs} certification${certs === 1 ? ' expires' : 's expire'} in the next 30 days`, () => goHash('learning/1'));
   } else {
     const h = new Date().getHours();
-    if (!S.clockedAt && h < 15) add('⏰', 'You have not clocked in yet', () => A.punch && A.punch(), '[data-act=punch]', 'Clock in here');
-    if (S.clockedAt && h >= 18) add('🌙', 'Clock out when you are done for the day', () => A.punch && A.punch(), '[data-act=punch]', 'Clock out here');
+    if (HX.canClock?.() !== false && !S.clockedAt && h < 15) add('⏰', /* NUI-51: remote employees only */ 'You have not clocked in yet', () => A.punch && A.punch(), '[data-act=punch]', 'Clock in here');
+    if (HX.canClock?.() !== false && S.clockedAt && h >= 18) add('🌙', 'Clock out when you are done for the day', () => A.punch && A.punch(), '[data-act=punch]', 'Clock out here');
     const slip = mySlip();
     if (slip) add('💌', 'Your payslip is ready', () => A.payslip && A.payslip(S.me));
     const mine = (S.leaves || []).filter(l => l.emp === S.me && l.status === 'Pending').length;
@@ -394,8 +394,8 @@ function render() {
     body = `<div class="hp-hello"><h3>${greet()}${first() ? ', ' + esc(first()) : ''}.</h3><p>${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${items.length ? `${items.length} thing${items.length === 1 ? '' : 's'} for you` : 'nothing waiting'}</p></div>
       <div class="hp-list">${items.map((it, i) => `<button type="button" class="hp-item" data-hp-item="${i}"><span class="ic">${it.icon}</span><span class="tx">${esc(it.text)}</span>${it.run || it.find ? '<span class="go">→</span>' : ''}</button>`).join('')
         || `<p class="hp-empty">${isEmp() ? 'All set for today. Enjoy your work! ☕' : 'All caught up. Time for tea ☕'}</p>`}</div>
-      <div class="hp-actions">${isEmp() ? '<button type="button" class="btn sm pri" data-hp-do="punch">' + (S.clockedAt ? 'Clock out' : 'Clock in') + '</button><button type="button" class="btn sm" data-hp-do="leave-new">Apply leave</button><button type="button" class="btn sm" data-hp-do="ticket-new">Ask HR</button>'
-        : '<button type="button" class="btn sm pri" data-hp-do="approvals">Approval centre</button><button type="button" class="btn sm" data-hp-do="punch">' + (S.clockedAt ? 'Clock out' : 'Clock in') + '</button><button type="button" class="btn sm" data-hp-do="kudos-new">Recognise</button>'}</div>`;
+      <div class="hp-actions">${isEmp() ? (HX.canClock?.() === false ? '' : '<button type="button" class="btn sm pri" data-hp-do="punch">' + (S.clockedAt ? 'Clock out' : 'Clock in') + '</button>') + '<button type="button" class="btn sm" data-hp-do="leave-new">Apply leave</button><button type="button" class="btn sm" data-hp-do="ticket-new">Ask HR</button>'
+        : '<button type="button" class="btn sm pri" data-hp-do="approvals">Approval centre</button>' + (HX.canClock?.() === false ? '' : '<button type="button" class="btn sm" data-hp-do="punch">' + (S.clockedAt ? 'Clock out' : 'Clock in') + '</button>') + '<button type="button" class="btn sm" data-hp-do="kudos-new">Recognise</button>'}</div>`;
   } else if (tab === 'chat') {
     const all = S.chat || [], from = Math.max(0, all.length - 30);
     body = `<div class="hp-chat" aria-live="polite">${all.slice(from).map((m, i) => `<div class="msg ${m.me ? 'me' : ''}">${esc(m.me ? m.t : m.t.replace(/I am HAi, your Huptle AI assistant/, `I am ${AVATARS[av]}, your Huptle buddy`))}</div>${m.act && !m.me ? `<button type="button" class="btn sm hp-ticket" data-hp-ticket="${from + i}">Raise an HR ticket</button>` : ''}`).join('')}</div>

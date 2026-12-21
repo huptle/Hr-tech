@@ -1,8 +1,10 @@
 // NUI-11: Performance, Learning and Skills for the new UI. GET loads everything; POST {action, ...} makes one change.
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
+import { apiAccess, denyAction, sees, visibleEmployees } from "@/lib/access"; // NUI-47
+import { getDoc } from "@/lib/frappe";
 import { FrappeError } from "@/lib/frappe";
-import { completeCourse, createCourse, createCycle, createGoal, createSkill, enrol, growData, setCycleStatus, setGoalProgress, setSkill } from "@/lib/grow";
+import { completeCourse, createCourse, createCycle, createGoal, createSkill, editGoal, enrol, growData, setCycleStatus, setGoalProgress, setSkill } from "@/lib/grow";
 
 export const dynamic = "force-dynamic";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -15,26 +17,39 @@ const fail = (err: unknown) => {
 };
 
 export async function GET() {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
-    return NextResponse.json(await growData(user.email));
+    const [d, scope] = await Promise.all([growData(user.email), visibleEmployees(user)]);
+    // NUI-47: goals and skills of the people this user may see; review cycles and courses are shared
+    return NextResponse.json({ ...d, goals: d.goals.filter((g) => sees(scope, g.emp)), skills: Object.fromEntries(Object.entries(d.skills).filter(([e]) => sees(scope, e))) });
   } catch (err) {
     return fail(err);
   }
 }
 
 export async function POST(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  // NUI-47: goals for yourself (managers and HR also for others); cycles, courses and skills need edit access
+  { const denied = await denyAction(user, { "goal-new": "team", "goal-edit": "team", "cycle-new": "edit", "cycle-status": "edit", "course-new": "edit", "course-done": "edit", "skill-new": "edit", enrol: "self", "skill-set": "edit" }, b.action, b.employee); if (denied) return denied; }
+  if (b.action === "goal-progress" || b.action === "goal-edit") {
+    const g = await getDoc<{ employee: string }>("Goal", typeof b.id === "string" ? b.id : "").catch(() => null);
+    if (!g) return apiError("Goal not found.", 404);
+    const scope = await visibleEmployees(user);
+    if (!sees(scope, g.employee)) return apiError("You can't change this goal.", 403);
+  }
   try {
     switch (b.action) {
-      case "goal-new": {
-        const input = { employee: text(b.employee), name: text(b.name, 140), due: text(b.due, 10) };
-        if (!input.employee || !input.name) return apiError("Enter the goal and the employee.");
-        if (input.due && !DATE.test(input.due)) return apiError("Choose a valid due date.");
-        return NextResponse.json({ id: await createGoal(input) }, { status: 201 });
+      case "goal-new":
+      case "goal-edit": { // NUI-50: description, type, start date, KPIs/targets, OKR and improvement plan
+        const input = { employee: text(b.employee), name: text(b.name, 140), due: text(b.due, 10), start: text(b.start, 10), about: text(b.about, 4000), kind: b.kind === "Team" ? "Team" : "Individual", kpis: text(b.kpis, 2000), okr: text(b.okr, 2000), plan: text(b.plan, 2000) };
+        if (!input.name || (b.action === "goal-new" && !input.employee)) return apiError("Enter the goal and the employee.");
+        if ((input.due && !DATE.test(input.due)) || (input.start && !DATE.test(input.start))) return apiError("Choose valid dates.");
+        if (input.start && input.due && input.due < input.start) return apiError("The due date is before the start date.");
+        if (b.action === "goal-edit") { await editGoal(text(b.id), input, user.name); return NextResponse.json({ ok: true }); }
+        return NextResponse.json({ id: await createGoal(input, user.name) }, { status: 201 });
       }
       case "goal-progress": {
         const p = Number(b.progress);

@@ -1,6 +1,7 @@
 // NUI-6: attendance correction request (Frappe "Attendance Request": work from home or on duty).
+import { apiAccess, forbidden, mayActFor } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
 import { FrappeError } from "@/lib/frappe";
 import { requestCorrection } from "@/lib/attendance";
 
@@ -9,7 +10,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const text = (v: unknown, max = 140) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 export async function POST(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const input = { employee: text(b.employee), from_date: text(b.from_date, 10), to_date: text(b.to_date, 10), reason: text(b.reason), explanation: text(b.explanation, 1000) };
@@ -18,6 +19,7 @@ export async function POST(req: NextRequest) {
   if (input.to_date < input.from_date) return apiError("The end date is before the start date.");
   if (input.reason !== "On Duty" && input.reason !== "Work From Home") return apiError("Reason must be On Duty or Work From Home.");
   try {
+    if (!(await mayActFor(user, input.employee))) return forbidden("You can raise a correction only for yourself."); // NUI-47
     return NextResponse.json({ id: await requestCorrection(input) }, { status: 201 });
   } catch (err) {
     if (err instanceof FrappeError) return apiError(err.message, err.status);

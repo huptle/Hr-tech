@@ -1,6 +1,7 @@
 // NUI-9: new travel request (one leg), with an optional travel advance.
+import { apiAccess, forbidden, mayActFor } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
 import { FrappeError } from "@/lib/frappe";
 import { createTrip } from "@/lib/expenses";
 
@@ -9,7 +10,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const text = (v: unknown, max = 140) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 export async function POST(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const input = {
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
   if (input.back && input.back < input.depart) return apiError("The return date is before the departure date.");
   if (input.advance < 0 || input.advance > 1e7) return apiError("Enter a valid advance amount.");
   try {
+    if (!(await mayActFor(user, input.employee))) return forbidden("You can raise a trip only for yourself."); // NUI-47
     return NextResponse.json({ id: await createTrip(input) }, { status: 201 });
   } catch (err) {
     if (err instanceof FrappeError) return apiError(err.message, err.status);

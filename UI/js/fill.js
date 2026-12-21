@@ -25,7 +25,7 @@ function todayCard() {
   return box(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
     row('On leave today', off.length ? esc(off.slice(0, 2).map(l => nameOf(l.emp).split(' ')[0]).join(', ')) + (off.length > 2 ? ` +${off.length - 2}` : '') : 'Nobody', 'go', 'leave:2')
     + (next ? row('Next holiday', esc(name + day(next))) : '')
-    + (S.clockedAt ? row('You clocked in', esc(String(S.clockedAt).slice(11, 16) || 'Yes'), 'go', 'time:0') : row('Clock-in', 'Not yet', 'punch')));
+    + (HX.canClock?.() === false ? '' /* NUI-51 */ : S.clockedAt ? row('You clocked in', esc(String(S.clockedAt).slice(11, 16) || 'Yes'), 'go', 'time:0') : row('Clock-in', 'Not yet', 'punch')));
 }
 /* the module's own summary, from data already loaded */
 const pending = l => (l || []).filter(x => x.status === 'Pending').length;

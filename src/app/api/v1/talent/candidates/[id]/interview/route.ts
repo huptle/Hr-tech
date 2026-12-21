@@ -1,6 +1,7 @@
 // NUI-8: book an interview for a candidate.
+import { apiAccess } from "@/lib/access"; // NUI-47
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
 import { scopeFromUser } from "@/lib/hr-scope";
 import { scheduleInterview } from "@/lib/talent";
 import { refreshPortal, talentFail, text } from "../../../_shared";
@@ -8,7 +9,7 @@ import { refreshPortal, talentFail, text } from "../../../_shared";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const user = await apiUser();
+  const user = await apiAccess("edit"); // NUI-47
   if (user instanceof NextResponse) return user;
   const { id } = await params;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;

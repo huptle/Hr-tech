@@ -1,7 +1,8 @@
 // NUI-23: travel tickets. GET lists tickets (checked against the entitlement rules) and the rules;
 // POST {action: "new" | "decide", ...}. Rules are saved through /api/v1/develop (kind "ticketrule").
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
+import { apiAccess, denyAction } from "@/lib/access"; // NUI-47
 import { FrappeError } from "@/lib/frappe";
 import { decideClaim } from "@/lib/expenses";
 import { CLASSES, TICKET_TYPES, createTicket, ticketsData } from "@/lib/tickets";
@@ -16,7 +17,7 @@ const fail = (err: unknown) => {
 };
 
 export async function GET() {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
     return NextResponse.json(await ticketsData(user));
@@ -26,9 +27,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  { const denied = await denyAction(user, { new: "self", decide: "approve" }, b.action, b.employee); if (denied) return denied; } // NUI-47
   try {
     if (b.action === "new") {
       const mode = text(b.mode, 10), cls = text(b.cls, 30), fare = Number(b.fare);

@@ -56,7 +56,8 @@ export async function POST(req: NextRequest) {
   // Same company as the first admin, so everyone sees one organisation.
   const admin = await prisma.hrUser.findFirst({ where: { isAdmin: true }, orderBy: { createdAt: "asc" }, select: { company: true } });
   const user = await prisma.hrUser.create({
-    data: { name, email, passwordHash: await hashPassword(password), role: "HR Manager", designation: "HR Manager", company: admin?.company ?? "", isAdmin: false },
+    // NUI-47: anyone with the team code joins as an Employee; an admin gives HR or Manager access
+    data: { name, email, passwordHash: await hashPassword(password), role: "Employee", designation: "", company: admin?.company ?? "", isAdmin: false, access: "Employee" } as Parameters<typeof prisma.hrUser.create>[0]["data"],
     select: { id: true, email: true },
   });
   await setSessionCookie(await createSessionToken({ uid: user.id, email: user.email }));

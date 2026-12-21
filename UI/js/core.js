@@ -129,7 +129,7 @@ window.HX = (() => {
   /* ---------- global search ---------- */
   function searchItems() {
     return [
-      ...modules.flatMap(m => [[m.title, 'Module', () => go(m.id)], ...(m.tabs.length > 1 ? m.tabs.map((t,i) => [`${m.title}: ${t[0]}`, 'Screen', () => go(m.id, i)]) : [])]),
+      ...modules.filter(m => window.HX.canSeeModule?.(m) !== false).flatMap(m => [[m.title, 'Module', () => go(m.id)], ...(m.tabs.length > 1 ? m.tabs.map((t,i) => [`${m.title}: ${t[0]}`, 'Screen', () => go(m.id, i)]) : [])]), /* NUI-47 */
       ...(S.staff || S.people).map(p => [p.name, p.role, () => actions.profile(p.id)]), /* NUI-2: search live employees */
       ...(window.HX.searchExtra?.() || []),
       ['Switch light or dark mode','Action',() => actions.theme()],

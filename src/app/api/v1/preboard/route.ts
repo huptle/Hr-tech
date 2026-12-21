@@ -1,6 +1,7 @@
 // NUI-22: pre-boarding links (HR side). GET lists them; POST {action: "send" | "cancel", ...}.
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, apiUser } from "@/lib/api-user";
+import { apiError } from "@/lib/api-user";
+import { apiAccess, denyAction } from "@/lib/access"; // NUI-47
 import { PreboardError, cancelPreboard, createPreboard, listPreboards } from "@/lib/preboard";
 import { originOf } from "../invites/_shared";
 
@@ -13,7 +14,7 @@ const fail = (err: unknown) => {
 };
 
 export async function GET() {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   try {
     return NextResponse.json({ links: await listPreboards(user) });
@@ -23,9 +24,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiAccess();
   if (user instanceof NextResponse) return user;
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  { const denied = await denyAction(user, { send: "edit", cancel: "edit" }, b.action, b.employee); if (denied) return denied; } // NUI-47
   try {
     if (b.action === "send") {
       if (!text(b.emp, 40)) return apiError("Choose the new joiner.");

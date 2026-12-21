@@ -1,7 +1,7 @@
 // NUI-4: Leave and absence from Frappe HR, shaped for the new UI.
 import "server-only";
 
-import { FrappeError, callGet, getDoc, getList, insertDoc, updateDoc } from "@/lib/frappe";
+import { FrappeError, callGet, getDoc, getFile, getList, insertDoc, updateDoc, uploadFile } from "@/lib/frappe";
 import { listCompanies } from "@/lib/core-hr";
 
 const LA = "Leave Application";
@@ -22,7 +22,7 @@ type FrappeLeave = {
 };
 
 /** The shape the new UI already uses for S.leaves. */
-export type UiLeave = { id: string; emp: string; empName: string; type: string; from: string; to: string; days: number; reason: string; status: string; half: boolean };
+export type UiLeave = { id: string; emp: string; empName: string; type: string; from: string; to: string; days: number; reason: string; status: string; half: boolean; file?: string };
 export type UiBalance = Record<string, { total: number; used: number; pending: number }>;
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -79,6 +79,10 @@ export async function listLeave(email: string) {
   ]);
   const seen = new Map<string, UiLeave>();
   for (const r of [...open, ...recent]) seen.set(r.name, toUi(r));
+  // NUI-48: supporting documents (medical certificate, approval email) attached to the requests
+  const ids = [...seen.keys()];
+  const files = ids.length ? await getList<{ attached_to_name: string; file_name: string }>("File", { fields: ["attached_to_name", "file_name"], filters: [["attached_to_doctype", "=", LA], ["attached_to_name", "in", ids]], limit: 1000 }) : [];
+  for (const f of files) { const l = seen.get(f.attached_to_name); if (l && !l.file) l.file = f.file_name; }
   const [hol, bal] = await Promise.all([holidays(me?.holiday_list ?? null), me ? balance(me.name) : Promise.resolve({} as UiBalance)]);
   return { meId: me?.name ?? null, types: types.map((t) => t.name), leaves: [...seen.values()], holidays: hol, balance: bal };
 }
@@ -130,4 +134,18 @@ export async function decideLeave(id: string, status: "Approved" | "Rejected", b
     await insertDoc("Comment", { comment_type: "Comment", reference_doctype: LA, reference_name: id, content: `${status} by ${by.name} (${by.email}) in Huptle.` });
   } catch { /* the decision stands even if the comment fails */ }
   return toUi(updated);
+}
+
+/* ---------- NUI-48: supporting document on a leave request ---------- */
+export const LEAVE_FILE_TYPES: Record<string, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg" };
+
+export async function attachLeaveFile(id: string, file: { name: string; data: Buffer }) {
+  const ext = file.name.split(".").pop()!.toLowerCase();
+  await uploadFile(LA, id, { name: file.name, type: LEAVE_FILE_TYPES[ext], data: file.data });
+}
+
+export async function leaveFile(id: string) {
+  const f = (await getList<{ file_url: string; file_name: string }>("File", { fields: ["file_url", "file_name"], filters: [["attached_to_doctype", "=", LA], ["attached_to_name", "=", id]], orderBy: "creation desc", limit: 1 }))[0];
+  if (!f || (!f.file_url.startsWith("/private/files/") && !f.file_url.startsWith("/files/"))) throw new FrappeError("No document is attached to this request.", 404);
+  return { name: f.file_name, ...(await getFile(f.file_url)) };
 }

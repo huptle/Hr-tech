@@ -4,7 +4,7 @@
    - Salary structures and components: the salary components set up in the HR backend
    Loaded before enterprise.js so payslip access keeps its permission check. */
 (() => {
-const {S,esc,money,who,pill,stat,card,table,btn,open,toast,refresh,actions:A,modules} = HX;
+const {S,esc,money,who,pill,stat,card,table,btn,open,toast,refresh,actions:A,modules,hooks} = HX;
 const api = () => window.HuptleAPI;
 const STEPS = ['Lock attendance','Review variances','Calculate','Approve','Pay and publish'];
 const monthName = d => new Date(d + 'T00:00Z').toLocaleDateString('en-GB', {month:'long', year:'numeric', timeZone:'UTC'});
@@ -57,17 +57,44 @@ const run = () => {
 /* ---------- payslips ---------- */
 /* people without salary access (role view) see only their own payslip */
 const visibleSlips = () => (HX.can && !HX.can('salary')) ? S.pay.slips.filter(s => s.emp === S.me) : S.pay.slips;
+/* ---------- NUI-49: my pay: profile, every payslip with download, promotions and salary changes ---------- */
+let hist = null, histErr = '', histFor = null;
+async function loadHistory() {
+  try { hist = await api().get('/api/v1/payroll/history'); histErr = ''; } catch (e) { hist = null; histErr = e.message; }
+  histFor = S.me; refresh();
+}
+const fmtDay = d => d ? new Date(d + 'T00:00Z').toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'}) : '—';
+const myPay = () => {
+  if (histFor !== S.me) return card('My pay', '<div class="empty">Loading…</div>');
+  if (!hist) return card('My pay', `<p class="muted">${esc(histErr || 'No pay history yet.')}</p>`);
+  const p = hist.profile;
+  const head = `<div class="grid g4">${stat('Joined', fmtDay(p.joined), p.department || '')}${stat('Designation', esc(p.designation || '—'), p.grade ? 'Grade ' + esc(p.grade) : '')}${stat('Payslips', hist.slips.length, hist.slips[0] ? 'Latest: ' + monthName(hist.slips[0].from) : 'None published yet')}${stat('Last net pay', hist.slips[0] ? money(hist.slips[0].net) : '—', hist.slips[0] ? monthName(hist.slips[0].from) : '')}</div>`;
+  const list = card('My payslips', hist.slips.length ? table(['Month','Gross','Deductions','Net',''], hist.slips.map(x => `<tr><td><b>${esc(monthName(x.from))}</b></td><td>${money(x.gross)}</td><td>${money(x.deductions)}</td><td><b>${money(x.net)}</b></td><td class="num" style="white-space:nowrap">${btn('View','payslip-id',x.id,'sm')} <a class="btn sm" href="/api/v1/payroll/payslip/pdf?id=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">PDF</a></td></tr>`)) : '<div class="empty">No payslips are published for you yet. They appear here after each month\'s payroll is approved.</div>', 'From your first month to the latest');
+  const promos = card('Promotions', hist.promotions.length ? table(['Date','Change'], hist.promotions.map(x => `<tr><td>${fmtDay(x.date)}</td><td>${x.changes.map(c => `${esc(c.what)}: ${esc(c.from || '—')} → <b>${esc(c.to)}</b>`).join('<br>') || '—'}</td></tr>`)) : '<div class="empty">No promotions recorded yet.</div>');
+  const incs = card('Salary revisions', hist.increments.length ? table(['From','Base salary','Change','Structure'], hist.increments.map(x => `<tr><td>${fmtDay(x.from)}</td><td><b>${money(x.base)}</b></td><td>${x.change === null ? '<span class="muted">Starting salary</span>' : `${x.change >= 0 ? '+' : ''}${money(x.change)}${x.pct !== null ? ` (${x.pct >= 0 ? '+' : ''}${x.pct}%)` : ''}`}</td><td class="muted">${esc(x.structure)}</td></tr>`)) : '<div class="empty">No salary revisions recorded yet.</div>');
+  return head + list + `<div class="grid g2">${promos}${incs}</div>`;
+};
+A['payslip-id'] = id => openSlip(id);
+hooks.push((animate, view, key) => { if (key === 'payroll:1' && histFor !== S.me) loadHistory(); });
+
 const payslips = () => {
-  if (errorCard()) return errorCard();
+  const mine = S.me && (S.staff || []).some(p => p.id === S.me) ? myPay() : '';
+  if (errorCard()) return mine + errorCard();
   const slips = visibleSlips();
-  return card(monthName(S.pay.period.start), table(['Employee','<span>Gross</span>','Net','Status',''], slips.map(s => `<tr tabindex="0" data-act="payslip" data-arg="${esc(s.emp)}"><td>${who(s.empName, s.emp)}</td><td>${money(s.gross)}</td><td><b>${money(s.net)}</b></td><td>${pill(s.status, s.status === 'Submitted' ? 'good' : 'warn')}</td><td class="num">View →</td></tr>`)), slips.length ? `${slips.length} payslip(s)` : S.pay.slips.length ? 'No payslip for you this month' : 'No payslips yet: run payroll first');
+  /* people without salary access only have their own pay */
+  if (HX.can && !HX.can('salary')) return mine || card('My pay', '<p class="muted">Your sign-in email is not on an employee record, so there is no pay history.</p>');
+  return mine + card('Everyone · ' +monthName(S.pay.period.start), table(['Employee','<span>Gross</span>','Net','Status',''], slips.map(s => `<tr tabindex="0" data-act="payslip" data-arg="${esc(s.emp)}"><td>${who(s.empName, s.emp)}</td><td>${money(s.gross)}</td><td><b>${money(s.net)}</b></td><td>${pill(s.status, s.status === 'Submitted' ? 'good' : 'warn')}</td><td class="num">View →</td></tr>`)), slips.length ? `${slips.length} payslip(s)` : S.pay.slips.length ? 'No payslip for you this month' : 'No payslips yet: run payroll first');
 };
 A.payslip = async empId => {
-  if (S.payError) return toast('Payroll is not available: ' + S.payError);
+  if (S.payError && empId !== S.me) return toast('Payroll is not available: ' + S.payError);
   const s = S.pay && visibleSlips().find(x => x.emp === empId);
-  if (!s) return toast('No payslip for this month yet');
+  /* NUI-49: no payslip this month: open My pay (history, joining date, designation) instead of a dead end */
+  if (!s) { if (empId === S.me && A.go) return A.go('payroll:1'); return toast('No payslip for this month yet'); }
+  return openSlip(s.id);
+};
+async function openSlip(id) { /* NUI-49: any month, by payslip id */
   let d;
-  try { d = await api().get('/api/v1/payroll/payslip?id=' + encodeURIComponent(s.id)); } catch (e) { return toast(e.message); }
+  try { d = await api().get('/api/v1/payroll/payslip?id=' + encodeURIComponent(id)); } catch (e) { return toast(e.message); }
   const line = ([k, v]) => `<div class="row"><span class="grow">${esc(k)}</span><b>${money(v)}</b></div>`;
   open(`<h2>Payslip · ${esc(monthName(d.from))}</h2>${who(d.empName, (d.designation ? d.designation + ' · ' : '') + d.emp)}
     <p class="muted" style="margin-top:8px">${esc(d.paymentDays)} of ${esc(d.workingDays)} working days paid · ${esc(d.status)}</p>
@@ -75,7 +102,7 @@ A.payslip = async empId => {
     <h3 style="margin-top:14px">Deductions</h3>${d.deductions.map(line).join('') || '<div class="empty">None</div>'}
     <div class="card hero" style="margin:16px 0 0"><span>Net pay</span><span class="clock time">${money(d.net)}</span></div>
     <div class="foot"><a class="btn pri" href="/api/v1/payroll/payslip/pdf?id=${encodeURIComponent(d.id)}" target="_blank" rel="noopener">Download PDF</a></div>`, 'drawer');
-};
+}
 
 /* ---------- salary components (feature screen) ---------- */
 function components() {
