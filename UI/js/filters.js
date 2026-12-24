@@ -7,11 +7,14 @@
   const nameOf = c => txt(c && (c.querySelector('b') || c));
   const subOf = c => txt(c && c.querySelector('small'));
   const pillOf = c => txt(c && c.querySelector('.pill'));
-  const dates = c => (txt(c).match(/\d{4}-\d{2}-\d{2}/g) || []);
+  /* NUI-60: a cell can carry its ISO dates in data-dates when it shows them as "31 Dec 2026" */
+  const dates = c => ((c && c.dataset && c.dataset.dates) || txt(c)).match(/\d{4}-\d{2}-\d{2}/g) || [];
   const num = s => { const m = String(s).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? +m[0] : NaN; };
   const hasBtn = (row, word) => [...row.querySelectorAll('button')].some(b => b.textContent.trim().startsWith(word));
 
   const SEARCH = { id: 'q', type: 'search', label: 'Search' };
+  /* NUI-60: "All statuses", "All categories", "All priorities" (was "All statuss", "All category") */
+  const plural = w => /(s|x|ch|sh)$/.test(w) ? w + 'es' : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's';
   const sel = (id, label, get, fixed) => ({ id, type: 'select', label, get, fixed });
   const range = (id, label, get) => ({ id, type: 'dates', label, get });
 
@@ -40,7 +43,7 @@
       rows: v => [...v.querySelectorAll('.kanban .tile')], mount: v => v.querySelector('.kanban'), noun: 'tickets',
       after: v => v.querySelectorAll('.kanban .col').forEach(c => { const p = c.querySelector('h4 .pill'); if (p) p.textContent = [...c.querySelectorAll('.tile')].filter(t => !t.hidden).length; }),
       fields: [SEARCH,
-        sel('pri', 'Priority', r => txt([...r.querySelectorAll('.pill')].pop()), ['High', 'Medium', 'Low']),
+        /* NUI-60: tickets from the HR backend have no priority, so the Priority filter matched nothing; removed */
         sel('cat', 'Category', r => txt(r.querySelector('small')).split('·')[1]?.trim() || '')]
     },
     'talent:2': {
@@ -53,7 +56,7 @@
     'payroll:1': {
       rows: tableRows, mount: tableMount, noun: 'employees',
       fields: [SEARCH,
-        sel('dept', 'Department', r => (S.people.find(p => p.name === nameOf(cell(r, 0))) || {}).dept || '')]
+        sel('dept', 'Department', r => ((S.staff || []).concat(S.people || []).find(p => p.name === nameOf(cell(r, 0))) || {}).dept || '') /* NUI-60: live employees */]
     },
     'learning:1': {
       rows: tableRows, mount: tableMount, noun: 'certifications',
@@ -108,7 +111,7 @@
       if (f.type === 'search') return `<input type="search" data-f="${f.id}" value="${esc(val || '')}" placeholder="Search ${cfg.noun}" aria-label="Search ${cfg.noun}">`;
       if (f.type === 'number') return `<input type="number" min="0" data-f="${f.id}" value="${esc(val || '')}" placeholder="${f.label}" aria-label="${f.label}" style="min-width:0;width:124px">`;
       if (f.type === 'dates') return `<label class="fdate" style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-3)">${f.label}<input type="date" data-f="${f.id}" data-end="from" value="${esc(val?.from || '')}" aria-label="${f.label} from" style="min-width:0"><span>to</span><input type="date" data-f="${f.id}" data-end="to" value="${esc(val?.to || '')}" aria-label="${f.label} to" style="min-width:0"></label>`;
-      return `<select data-f="${f.id}" aria-label="${f.label}"><option value="">${f.all || 'All ' + f.label.toLowerCase() + (/y$/.test(f.label) ? '' : 's')}</option>${opts(f).map(([a, b]) => `<option value="${esc(a)}" ${a === val ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
+      return `<select data-f="${f.id}" aria-label="${f.label}"><option value="">${f.all || 'All ' + plural(f.label.toLowerCase())}</option>${opts(f).map(([a, b]) => `<option value="${esc(a)}" ${a === val ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
     }).join('') + `<span class="muted fcount" aria-live="polite" style="margin-left:auto"></span><button type="button" class="btn sm fclear" hidden>Clear filters</button>`;
     const empty = document.createElement('div');
     empty.className = 'empty fempty'; empty.hidden = true; empty.textContent = 'Nothing matches these filters.';
@@ -122,7 +125,8 @@
         r.hidden = !ok; if (ok) shown++;
       });
       const active = cfg.fields.some(f => { const x = st[f.id]; return x && (typeof x === 'object' ? x.from || x.to : true); });
-      bar.querySelector('.fcount').textContent = active ? `${shown} of ${rows.length} ${cfg.noun}` : `${rows.length} ${cfg.noun}`;
+      const noun = n => n === 1 ? cfg.noun.replace(/s$/, '') : cfg.noun; /* NUI-60: "1 certification" */
+      bar.querySelector('.fcount').textContent = active ? `${shown} of ${rows.length} ${noun(rows.length)}` : `${rows.length} ${noun(rows.length)}`;
       bar.querySelector('.fclear').hidden = !active;
       empty.hidden = shown > 0;
       cfg.after?.(v);

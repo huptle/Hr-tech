@@ -23,6 +23,7 @@
     tip.innerHTML = '<button type="button" class="x" aria-label="Dismiss">×</button><b>Hi, I’m HAi.</b><span>Ask me about leave, payslips or holidays.</span><div class="q"><button type="button">My leave balance</button><button type="button">Next holiday</button></div>';
     document.body.append(tip);
     requestAnimationFrame(() => tip && tip.classList.add('show'));
+    setTimeout(hide, 15000); /* NUI-60: the greeting goes away by itself so it does not keep covering the page */
     tip.querySelector('.x').onclick = hide;
     tip.querySelectorAll('.q button').forEach(b => b.onclick = () => {
       const text = b.textContent; hide();

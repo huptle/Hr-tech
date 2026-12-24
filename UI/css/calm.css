@@ -265,3 +265,13 @@ td.gap{background:var(--bad-bg);font-weight:600}
 .dob select{padding-left:8px;padding-right:4px}
 .modal:has(.empform){width:min(640px,calc(100% - 28px))}
 @media (max-width:640px){.empform{grid-template-columns:minmax(0,1fr)}}
+
+/* NUI-60: board cards show the title and the detail on separate lines */
+.kanban .tile>b{display:block}
+.kanban .tile>small{display:block;margin-top:3px}
+/* NUI-60: on phones, wide tables (5+ columns) keep readable columns and scroll sideways instead of squeezing */
+@media (max-width:640px){
+  .tablewrap{-webkit-overflow-scrolling:touch}
+  .tablewrap table:has(th:nth-child(5)){min-width:640px}
+  .tablewrap table:has(th:nth-child(7)){min-width:780px}
+}

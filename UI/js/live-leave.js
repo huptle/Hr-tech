@@ -13,6 +13,8 @@ const meIsEmployee = () => (S.staff || []).some(p => p.id === S.leaveMe);
 /* NUI-48: days you can still apply for = allocated - taken - waiting for approval */
 const leftOf = b => Math.max(0, b.total - b.used - (b.pending || 0));
 const NOTE = { 'Leave Without Pay': 'Unpaid, no fixed limit. Attach your manager\'s approval for long leave.', 'Compensatory Off': 'Earned by working on a weekly off or holiday with approval.', 'Sick Leave': 'A medical certificate may be needed for longer sick leave. You can attach it below.' };
+/* NUI-60: a one-day leave shows one date, not "31 Dec 2026 to 31 Dec 2026" */
+const span = l => l.from === l.to ? fmt(l.from) : `${fmt(l.from)} to ${fmt(l.to)}`;
 const noAlloc = t => /without pay/i.test(t) ? 'Unpaid · no limit' : /compensatory/i.test(t) ? 'Earned when you work an off day' : 'Not allocated';
 const fileLink = l => l.file ? ` <a href="/api/v1/leave/${encodeURIComponent(l.id)}/file" target="_blank" rel="noopener" title="${esc(l.file)}">📎</a>` : '';
 const readFile = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
@@ -113,12 +115,12 @@ const myLeave = () => {
       + card('Leave balance by type', table(['Leave type','Entitled','Used','Pending approval','Left'], S.leaveTypes.map(t => { const b = S.leaveBal[t];
           return b ? `<tr><td><b>${esc(t)}</b></td><td>${b.total}</td><td>${b.used}</td><td>${b.pending || 0}</td><td><b>${leftOf(b)}</b></td></tr>` : `<tr><td><b>${esc(t)}</b></td><td colspan="4" class="muted">${noAlloc(t)}</td></tr>`; })), 'From the HR system, for this leave year');
   const mine = S.leaves.filter(l => l.emp === S.me);
-  return stats + card('My requests', table(['Request','Type','Dates','Days','Status'], mine.map(l => `<tr><td class="muted">${esc(l.id)}${fileLink(l)}</td><td>${esc(l.type)}</td><td>${fmt(l.from)} to ${fmt(l.to)}</td><td>${l.days}</td><td>${pill(l.status)}</td></tr>`)), `${mine.length} request(s)`);
+  return stats + card('My requests', table(['Request','Type','Dates','Days','Status'], mine.map(l => `<tr><td class="muted">${esc(l.id)}${fileLink(l)}</td><td>${esc(l.type)}</td><td data-dates="${esc(l.from)} ${esc(l.to)}">${span(l)}</td><td>${l.days}</td><td>${pill(l.status)}</td></tr>`)), `${mine.length} request(s)`);
 };
 const approvals = () => {
   if (errorCard()) return errorCard();
   const list = S.leaves.filter(l => l.emp !== S.me).sort((a, b) => (a.status === 'Pending' ? 0 : 1) - (b.status === 'Pending' ? 0 : 1) || b.from.localeCompare(a.from));
-  return card('Team requests', table(['Employee','Type','Dates','Days','Reason','Decision'], list.map(l => `<tr><td>${who(name(l), person(l.emp).dept)}</td><td>${esc(l.type)}</td><td>${fmt(l.from)} to ${fmt(l.to)}</td><td>${l.days}</td><td>${esc(l.reason)}${fileLink(l)}</td><td style="white-space:nowrap">${l.status === 'Pending' ? btn('Approve','leave-set',l.id + ':Approved','sm pri') + ' ' + btn('Reject','leave-set',l.id + ':Rejected','sm danger') : pill(l.status)}</td></tr>`)), 'Pending first, then the last 4 months');
+  return card('Team requests', table(['Employee','Type','Dates','Days','Reason','Decision'], list.map(l => `<tr><td>${who(name(l), person(l.emp).dept)}</td><td>${esc(l.type)}</td><td data-dates="${esc(l.from)} ${esc(l.to)}">${span(l)}</td><td>${l.days}</td><td>${esc(l.reason)}${fileLink(l)}</td><td style="white-space:nowrap">${l.status === 'Pending' ? btn('Approve','leave-set',l.id + ':Approved','sm pri') + ' ' + btn('Reject','leave-set',l.id + ':Rejected','sm danger') : pill(l.status)}</td></tr>`)), 'Pending first, then the last 4 months');
 };
 const teamCal = () => { if (errorCard()) return errorCard(); const c = calendar(); return card(c.title, c.html, '? marks a pending request'); };
 
