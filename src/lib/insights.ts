@@ -80,16 +80,34 @@ export async function compData(email: string, isAdmin: boolean) {
   if (!isAdmin && !me) return { meId: null, people: [] };
   const [rows, emps] = await Promise.all([
     getList<Assignment>("Salary Structure Assignment", { fields: ["employee", "employee_name", "base", "from_date", "salary_structure", "department"], filters: [["docstatus", "=", 1], ["from_date", "<=", dayInTz()], ...(isAdmin ? [] : [["employee", "=", me!.name]])], orderBy: "from_date desc", limit: 0 }),
-    getList<{ name: string; status: string; department: string | null }>("Employee", { fields: ["name", "status", "department"], filters: [["status", "=", "Active"]], limit: 0 }),
+    getList<{ name: string; employee_name: string; status: string; department: string | null }>("Employee", { fields: ["name", "employee_name", "status", "department"], filters: [["status", "=", "Active"]], limit: 0 }),
   ]);
   const activeDept = new Map(emps.map((e) => [e.name, e.department]));
   const latest = new Map<string, Assignment>();
   for (const r of rows) if (!latest.has(r.employee) && activeDept.has(r.employee)) latest.set(r.employee, r);
+  // NUI-59: for people with salary access, the salary structures to choose from and who has none yet
+  const structures = isAdmin ? (await getList<{ name: string }>("Salary Structure", { fields: ["name"], filters: [["docstatus", "=", 1], ["is_active", "=", "Yes"]], orderBy: "name asc", limit: 0 })).map((s) => s.name) : [];
+  const unassigned = !isAdmin ? [] : emps.filter((e) => !latest.has(e.name)).map((e) => ({ emp: e.name, name: e.employee_name, dept: e.department ? stripAbbr(e.department) : "No department" }));
   return {
     meId: me?.name ?? null,
+    structures,
+    unassigned,
     people: [...latest.values()].map((a) => {
       const dept = activeDept.get(a.employee) || a.department;
       return { emp: a.employee, name: a.employee_name, dept: dept ? stripAbbr(dept) : "No department", base: a.base, from: a.from_date, structure: a.salary_structure };
     }),
   };
+}
+
+/** NUI-59: assign (or revise) an employee's salary: a submitted Salary Structure Assignment from a date, with the
+ *  monthly base the structure's formulas use. A later assignment replaces the earlier one from its date. */
+export async function assignSalary(input: { employee: string; structure: string; base: number; from: string }) {
+  const emp = await getDoc<{ name: string; company: string; date_of_joining: string | null }>("Employee", input.employee);
+  if (emp.date_of_joining && input.from < emp.date_of_joining) throw new FrappeError("The start date is before the employee joined.", 400);
+  const c = await getDoc<{ default_currency: string }>("Company", emp.company);
+  const doc = await insertDoc<{ name: string }>("Salary Structure Assignment", {
+    employee: emp.name, company: emp.company, salary_structure: input.structure, from_date: input.from, base: input.base, currency: c.default_currency || "INR",
+  });
+  await updateDoc("Salary Structure Assignment", doc.name, { docstatus: 1 });
+  return doc.name;
 }

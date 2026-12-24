@@ -21,7 +21,7 @@ export const KINDS: Record<string, Spec> = {
   review360: { fields: { reviewer: "s", reviewerName: "s", relationship: "s", due: "d", text: "t" }, required: ["reviewerName", "relationship"], statuses: ["Pending", "Completed"], emp: true, shared: false },
   pip: { fields: { focus: "s", start: "d", review: "d", checkpoints: "l", outcome: "t" }, required: ["focus", "start", "review"], statuses: ["Active", "Extended", "Passed", "Closed"], emp: true, shared: true },
   ninebox: { fields: { cell: "s", note: "s" }, required: ["cell"], statuses: [""], emp: true, shared: true, onePerEmp: true },
-  succession: { fields: { role: "s", holder: "s", holderName: "s", candidates: "c" }, required: ["role"], statuses: [""], emp: false, shared: true },
+  succession: { fields: { role: "s", holder: "s", holderName: "s", candidates: "c" }, required: ["role"], statuses: ["Active"], emp: false, shared: true },
   career: { fields: { name: "s", steps: "p" }, required: ["name", "steps"], statuses: [""], emp: false, shared: true },
   devplan: { fields: { path: "s", target: "s", actions: "l" }, required: ["target"], statuses: [""], emp: true, shared: true, onePerEmp: true },
   cert: { fields: { name: "s", issuer: "s", issued: "d", expires: "d", ref: "s" }, required: ["name"], statuses: [""], emp: true, shared: true },
@@ -30,6 +30,8 @@ export const KINDS: Record<string, Spec> = {
   // NUI-23: travel ticket entitlement by designation (an empty designation list is the default for everyone else)
   ticketrule: { fields: { name: "s", designations: "p", air: "s", train: "s", bus: "s", maxFare: "n", tripsPerYear: "n" }, required: ["name"], statuses: [""], emp: false, shared: false },
   need: { fields: { gap: "s", source: "s", course: "s", courseId: "s", proof: "t" }, required: ["gap"], statuses: ["Identified", "Nominated", "Trained", "Verified"], emp: true, shared: true },
+  // NUI-59: the company's own wording for each letter type (placeholders such as {name} are filled in per employee)
+  letter: { fields: { type: "s", body: "t" }, required: ["type", "body"], statuses: [""], emp: false, shared: true },
 };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const READINESS = ["Ready now", "1–2 years", "2–3 years"];

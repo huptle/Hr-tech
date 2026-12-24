@@ -16,6 +16,7 @@ type FrappeEmployee = {
   user_id: string | null;
   company_email: string | null;
   personal_email: string | null;
+  cell_number: string | null;
   date_of_joining: string | null;
 };
 
@@ -30,6 +31,8 @@ export type UiPerson = {
   company: string;
   email: string;
   joined: string;
+  personal: string;
+  phone: string;
   pay: number; // salary is not connected yet; 0 means "not available"
 };
 
@@ -59,7 +62,7 @@ export function stripAbbr(value: string | null, companies: Company[]): string {
 export async function listEmployees(signedInEmail: string): Promise<{ people: UiPerson[]; meId: string | null }> {
   const [rows, companies] = await Promise.all([
     getList<FrappeEmployee>("Employee", {
-      fields: ["name", "employee_name", "designation", "department", "reports_to", "branch", "company", "status", "user_id", "company_email", "personal_email", "date_of_joining"],
+      fields: ["name", "employee_name", "designation", "department", "reports_to", "branch", "company", "status", "user_id", "company_email", "personal_email", "cell_number", "date_of_joining"],
       filters: [["status", "=", "Active"]],
       orderBy: "employee_name asc",
     }),
@@ -79,10 +82,12 @@ export async function listEmployees(signedInEmail: string): Promise<{ people: Ui
       dept: stripAbbr(r.department, companies) || "No department",
       // a manager who is no longer active would break the org chart, so treat as top level
       mgr: r.reports_to && active.has(r.reports_to) ? r.reports_to : null,
-      loc: r.branch || r.company || "",
+      loc: r.branch || "", // NUI-59: the work location (branch); empty when not set, not the company name
       company: r.company || "",
       email: mail,
       joined: r.date_of_joining || "",
+      personal: r.personal_email || "", // NUI-59
+      phone: r.cell_number || "",
       pay: 0,
     };
   });

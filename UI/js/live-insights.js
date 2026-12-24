@@ -23,7 +23,7 @@ async function loadComp() {
   try { S.comp = await api().get('/api/v1/comp'); S.compError = null; } catch (e) { S.comp = null; S.compError = e.message; }
 }
 [loadService, loadAnalytics, loadComp].forEach(f => api().register(f));
-['service:1', 'analytics:0', 'analytics:1', 'comp:0', 'comp:2'].forEach(k => api().LIVE.add(k));
+['service:1', 'analytics:0', 'analytics:1', 'comp:0', 'comp:2', 'comp:3'] /* NUI-59: comp:3 salary assignments */.forEach(k => api().LIVE.add(k));
 
 /* ---------- helpdesk ---------- */
 const COLS = ['Open', 'In progress', 'Resolved'];
@@ -92,7 +92,7 @@ I.raise = (v, el) => { pct[el.dataset.k] = +v; $('#o-' + CSS.escape(el.dataset.k
 I['raise-budget'] = v => { budget = +v || 0; $('#sim').innerHTML = simBox(); };
 const planner = () => {
   if (errorCard('compError', 'Increment planner')) return errorCard('compError', 'Increment planner');
-  if (!isAdmin()) return card('Increment planner', '<p class="muted">Only an admin can see the salary bill.</p>');
+  if (!(HX.can ? HX.can('salary') : isAdmin())) return card('Increment planner', '<p class="muted">Only HR and admins can see the salary bill.</p>'); /* NUI-59 */
   const d = deptPay(); if (!Object.keys(d).length) return card('Increment planner', '<div class="empty">No salary structures are assigned yet.</div>');
   return card('Model increments by department', `<label class="f" style="max-width:220px">Budget (% of salary bill)<input type="number" min="0" max="50" step="0.5" value="${budget}" data-in="raise-budget"></label><div id="sim">${simBox()}</div>${Object.keys(d).map(k => `<div class="row"><span style="width:140px">${esc(k)}</span><span class="grow"><input type="range" min="0" max="20" value="${pct[k] || 0}" data-in="raise" data-k="${esc(k)}" aria-label="${esc(k)} increment"></span><b id="o-${esc(k)}" style="width:40px">${pct[k] || 0}%</b></div>`).join('')}`, 'A model only: nothing is changed');
 };
@@ -105,8 +105,18 @@ const rewards = () => {
     + (slip ? card('This month\'s payslip', HX.hbars([['Gross', slip.gross], ['Deductions', slip.deductions], ['Net pay', slip.net]], money), slip.status) : '');
 };
 
+/* NUI-59: who has a salary assigned, who does not yet, and a button to assign or revise it */
+const salaries = () => {
+  if (errorCard('compError', 'Salary assignments')) return errorCard('compError', 'Salary assignments');
+  const c = S.comp || {people: [], unassigned: [], structures: []}, missing = c.unassigned || [];
+  const none = missing.length ? card(`Waiting for a salary (${missing.length})`, table(['Employee', 'Department', ''], missing.map(p => `<tr><td>${who(p.name)}<small class="muted"> ${esc(p.emp)}</small></td><td>${pill(p.dept)}</td><td>${btn('Assign salary', 'sal-assign', p.emp, 'sm pri')}</td></tr>`)), 'Active employees with no salary structure yet') : '';
+  const done = card('Current salaries', c.people.length ? table(['Employee', 'Department', 'Salary structure', 'Monthly base', 'Annual base', 'From', ''], [...c.people].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<tr><td>${who(p.name)}<small class="muted"> ${esc(p.emp)}</small></td><td>${pill(p.dept)}</td><td>${esc(p.structure)}</td><td>${money(p.base)}</td><td><b>${money(p.base * 12)}</b></td><td>${fmt(p.from)}</td><td>${btn('Revise', 'sal-assign', p.emp, 'sm')}</td></tr>`)) : '<div class="empty">No salaries assigned yet.</div>', `${c.people.length} employee${c.people.length === 1 ? '' : 's'}`);
+  const tip = (c.structures || []).length ? '' : card('Salary structures', '<p class="muted">This company has no active salary structure yet. Create and submit one in the HR backend (Payroll, Salary Structure), then assign it here.</p>');
+  return tip + none + done;
+};
+
 const mod = id => modules.find(m => m.id === id);
 if (mod('service')) mod('service').tabs[1][1] = tickets;
 if (mod('analytics')) { mod('analytics').tabs[0][1] = dashboard; mod('analytics').tabs[1][1] = plan; }
-if (mod('comp')) { mod('comp').tabs[0][1] = planner; mod('comp').tabs[2][1] = rewards; }
+if (mod('comp')) { mod('comp').tabs[0][1] = planner; mod('comp').tabs[2][1] = rewards; mod('comp').tabs.push(['Salary assignments', salaries]); }
 })();

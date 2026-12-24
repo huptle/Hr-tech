@@ -19,7 +19,7 @@ const GATED_ACTIONS = {
   admin:['integ','perm','ai','reset'],
 };
 const GATED_SCREENS = { /* module: permission for every tab, or per tab index */
-  platform:'admin', analytics:'view', payroll:{0:'payroll',2:'payroll'}, comp:{0:'salary'}, core:{0:'view',2:'salary'}, talent:'view', transitions:'view',
+  platform:'admin', analytics:'view', payroll:{0:'payroll',2:'payroll'}, comp:{0:'salary',3:'salary'}, core:{0:'view',2:'salary'}, talent:'view', transitions:'view',
   leave:{1:'approve'}, expenses:{0:'approve'}, performance:{1:'edit'}, careers:{0:'edit',1:'edit'},
 };
 

@@ -51,32 +51,90 @@ const people = () => staff().filter(p => (ui.dept === 'All' || p.dept === ui.dep
 const rows = () => table(['Employee','Department','Location','Manager','ID'], people().map(p => `<tr tabindex="0" data-act="profile" data-arg="${esc(p.id)}"><td>${who(p.name,p.role)}</td><td>${pill(p.dept)}</td><td>${esc(p.loc)}</td><td>${p.mgr ? esc(person(p.mgr).name) : '—'}</td><td class="muted">${esc(p.id)}</td></tr>`) /* NUI-2: ids come from the server, so escape them */);
 I['emp-q'] = (v, el, type) => { if (type === 'change') return; /* NUI-2: redrawing on blur ate the first click on a row */ ui.q = v; $('#emp-rows').innerHTML = rows(); };
 I['emp-dept'] = v => { ui.dept = v; $('#emp-rows').innerHTML = rows(); };
-A.profile = id => { const p = person(id), isStaff = staff().some(x => x.id === id), reports = (isStaff ? staff() : S.people).filter(x => x.mgr === id); /* NUI-2 */
+/* NUI-59: salary from the latest salary structure assignment (S.comp, loaded for people with salary access and for yourself) */
+const salaryOf = id => ((S.comp && S.comp.people) || []).find(x => x.emp === id) || null;
+const mayDo = perm => !HX.can || HX.can(perm);
+A.profile = id => { const p = person(id), isStaff = staff().some(x => x.id === id), reports = (isStaff ? staff() : S.people).filter(x => x.mgr === id), sal = salaryOf(id); /* NUI-2 */
   open(`<div class="who">${av(p.name,true)}<span><b style="font-size:18px">${esc(p.name)}</b><small>${esc(p.role)} · ${esc(p.id)}</small></span></div>
-  <div style="margin:16px 0">${[['Department',p.dept],['Location',p.loc],['Manager',p.mgr ? person(p.mgr).name : '—'],['Work email',isStaff ? (p.email || '—') : p.name.toLowerCase().replace(' ','.') + '@example.com'],...(isStaff ? [['Date of joining',p.joined || '—'],['Company',p.company || '—']] : []),['Annual salary',p.pay ? money(p.pay*12) : 'Not connected yet']] /* NUI-2 */.map(([k,v]) => `<div class="row"><span class="grow muted">${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+  <div style="margin:16px 0">${[['Department',p.dept],['Location',p.loc || 'Not set'],['Manager',p.mgr ? person(p.mgr).name : '—'],['Work email',isStaff ? (p.email || '—') : p.name.toLowerCase().replace(' ','.') + '@example.com'],...(isStaff ? [['Personal email',p.personal || '—'],['Mobile',p.phone || '—'],['Date of joining',p.joined || '—'],['Company',p.company || '—']] : []),['Annual salary',sal ? money(sal.base*12) : 'Not assigned yet']] /* NUI-59 */ /* NUI-2 */.map(([k,v]) => `<div class="row"><span class="grow muted">${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
   ${reports.length ? `<h3>Direct reports</h3>${reports.map(r => `<div class="row">${who(r.name,r.role)}</div>`).join('')}` : ''}
-  <div class="foot">${isStaff ? '' : btn('Payslip','payslip',id)}${btn('Generate letter','letter-for',id,'pri')}</div>`, 'drawer'); }; /* NUI-2: payslips are not connected yet */
+  <div class="foot">${isStaff ? '' : btn('Payslip','payslip',id)}${isStaff && mayDo('edit') ? btn('Edit details','emp-edit',id) : ''}${isStaff && mayDo('salary') ? btn(sal ? 'Revise salary' : 'Assign salary','sal-assign',id) : ''}${btn('Generate letter','letter-for',id,'pri')}</div>`, 'drawer'); }; /* NUI-2: payslips are not connected yet */
 /* NUI-2: "Add employee" creates the record in Frappe HR (fields Frappe requires: name, gender, birth and joining dates) */
+/* NUI-59: work email required (suggested from the name and the company's email domain), personal email, mobile,
+   work location, and the date of birth as day / month / year lists so an old year is quick to pick */
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const slugName = v => String(v || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
+const fieldF = (label, input, wide) => `<label class="f${wide ? ' span2' : ''}">${label}${input}</label>`;
+const selF = (n, list, blank, val) => `<select name="${n}">${blank ? `<option value="">${blank}</option>` : ''}${list.map(x => { const [v, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(v)}" ${String(v) === String(val ?? '') ? 'selected' : ''}>${esc(t)}</option>`; }).join('')}</select>`;
+const locF = (branches, val) => `<input name="branch" maxlength="140" list="loc-list" placeholder="City or office, e.g. Bengaluru" value="${esc(val || '')}"><datalist id="loc-list">${branches.map(b => `<option value="${esc(b)}">`).join('')}</datalist>`;
 A['emp-new'] = async () => {
   let o;
   try { o = await HuptleAPI.get('/api/v1/core/options'); } catch (e) { return toast(e.message); }
-  const sel = (n, list, blank) => `<select name="${n}">${blank ? `<option value="">${blank}</option>` : ''}${list.map(x => Array.isArray(x) ? `<option value="${esc(x[0])}">${esc(x[1])}</option>` : `<option>${esc(x)}</option>`).join('')}</select>`;
-  const f = (label, input) => `<label class="f">${label}${input}</label>`;
-  open(`<h2>Add employee</h2><form id="empform">
-    ${f('First name', '<input name="first_name" required maxlength="140">')}${f('Last name', '<input name="last_name" maxlength="140">')}
-    ${f('Gender', sel('gender', o.genders))}${f('Date of birth', '<input name="date_of_birth" type="date" required>')}
-    ${f('Date of joining', `<input name="date_of_joining" type="date" required value="${new Date().toISOString().slice(0,10)}">`)}
-    ${f('Designation', sel('designation', o.designations, '— Not set —'))}${f('Department', sel('department', o.departments.map(d => [d.value, d.label + (o.companies.length > 1 ? ' · ' + d.company : '')]), '— Not set —'))}
-    ${f('Reports to', sel('reports_to', staff().map(p => [p.id, `${p.name} (${p.id})`]), '— Nobody —'))}
-    ${o.companies.length > 1 ? f('Company', sel('company', o.companies)) : ''}${f('Work email', '<input name="company_email" type="email" maxlength="140">')}
-    <div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Add</button></div></form>`);
-  $('#empform').onsubmit = async e => {
+  const y0 = new Date().getFullYear(), years = Array.from({length: 66}, (_, i) => y0 - 15 - i);
+  const dob = `<span class="dob">${selF('dob_d', Array.from({length: 31}, (_, i) => i + 1), 'Day')}${selF('dob_m', MONTHS.map((m, i) => [i + 1, m]), 'Month')}${selF('dob_y', years, 'Year')}</span>`;
+  const hint = o.emailDomain ? `Suggested from the name and your company's domain (@${esc(o.emailDomain)}). Change it if needed.` : 'They sign in to Huptle with this email.';
+  open(`<h2>Add employee</h2><form id="empform" class="empform">
+    ${fieldF('First name', '<input name="first_name" required maxlength="140" autocomplete="off">')}${fieldF('Last name', '<input name="last_name" maxlength="140" autocomplete="off">')}
+    ${fieldF('Gender', selF('gender', o.genders))}${fieldF('Date of birth', dob)}
+    ${fieldF('Work email', `<input name="company_email" type="email" required maxlength="140" autocomplete="off"><small class="muted">${hint}</small>`, true)}
+    ${fieldF('Personal email', '<input name="personal_email" type="email" maxlength="140" autocomplete="off">')}${fieldF('Mobile number', '<input name="cell_number" type="tel" maxlength="20" placeholder="+91 98765 43210" autocomplete="off">')}
+    ${fieldF('Date of joining', `<input name="date_of_joining" type="date" required value="${new Date().toISOString().slice(0,10)}">`)}${fieldF('Work location', locF(o.branches || []))}
+    ${fieldF('Designation', selF('designation', o.designations, '— Not set —'))}${fieldF('Department', selF('department', o.departments.map(d => [d.value, d.label + (o.companies.length > 1 ? ' · ' + d.company : '')]), '— Not set —'))}
+    ${fieldF('Reports to', selF('reports_to', staff().map(p => [p.id, `${p.name} (${p.id})`]), '— Nobody —'))}${o.companies.length > 1 ? fieldF('Company', selF('company', o.companies)) : ''}
+    <div class="foot span2"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Add</button></div></form>`);
+  const form = $('#empform'), mail = form.company_email;
+  let typed = false;
+  mail.addEventListener('input', () => { typed = !!mail.value; });
+  const suggest = () => { if (typed || !o.emailDomain) return; const f = slugName(form.first_name.value), l = slugName(form.last_name.value); mail.value = f ? `${f}${l ? '.' + l : ''}@${o.emailDomain}` : ''; };
+  form.first_name.addEventListener('input', suggest); form.last_name.addEventListener('input', suggest);
+  form.onsubmit = async e => {
     e.preventDefault();
-    const b = e.target.querySelector('.btn.pri'); b.disabled = true;
+    const fd = Object.fromEntries(new FormData(form)), d = +fd.dob_d, m = +fd.dob_m, y = +fd.dob_y;
+    if (!d || !m || !y) return toast('Choose the day, month and year of birth');
+    if (new Date(Date.UTC(y, m - 1, d)).getUTCMonth() !== m - 1) return toast(`${MONTHS[m - 1]} ${y} has no day ${d}`);
+    fd.date_of_birth = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; delete fd.dob_d; delete fd.dob_m; delete fd.dob_y;
+    const email = String(fd.company_email || '').trim().toLowerCase(), dup = staff().find(p => String(p.email || '').toLowerCase() === email);
+    if (dup) return toast(`${dup.name} already uses this work email`);
+    const b = form.querySelector('.btn.pri'); b.disabled = true;
     try {
-      const r = await HuptleAPI.post('/api/v1/employees', Object.fromEntries(new FormData(e.target)));
+      const r = await HuptleAPI.post('/api/v1/employees', fd);
       await HuptleAPI.loadStaff(); close(); refresh(); toast(`Employee ${r.id} added${r.leave ? ". " + r.leave : ""}`); /* NUI-58 */
     } catch (err) { b.disabled = false; toast(err.message); }
+  };
+};
+/* NUI-59: HR edits an employee's work location and contact details */
+A['emp-edit'] = async id => {
+  const p = person(id); let o = {branches: []};
+  try { o = await HuptleAPI.get('/api/v1/core/options'); } catch (e) { /* the location list is only a convenience */ }
+  open(`<h2>Edit ${esc(p.name)}</h2><form id="empedit">
+    ${fieldF('Work location', locF(o.branches || [], p.loc))}
+    ${fieldF('Personal email', `<input name="personal_email" type="email" maxlength="140" value="${esc(p.personal || '')}">`)}
+    ${fieldF('Mobile number', `<input name="cell_number" type="tel" maxlength="20" value="${esc(p.phone || '')}">`)}
+    <div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Save</button></div></form>`);
+  $('#empedit').onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('.btn.pri'); b.disabled = true;
+    try { await HuptleAPI.patch('/api/v1/employees', {id, ...Object.fromEntries(new FormData(e.target))}); await HuptleAPI.loadStaff(); close(); refresh(); toast('Details saved'); }
+    catch (err) { b.disabled = false; toast(err.message); }
+  };
+};
+/* NUI-59: assign or revise salary (a salary structure assignment in the HR backend) */
+A['sal-assign'] = id => {
+  const p = person(id), sal = salaryOf(id), structs = (S.comp && S.comp.structures) || [];
+  if (!structs.length) return toast('No active salary structure for this company yet. Create one in the HR backend first.');
+  const today = new Date().toISOString().slice(0, 10), from = sal ? today : (p.joined && p.joined > today.slice(0, 8) + '01' ? p.joined : today.slice(0, 8) + '01');
+  open(`<h2>${sal ? 'Revise' : 'Assign'} salary · ${esc(p.name)}</h2><form id="salform">
+    ${sal ? `<p class="muted">Current: ${money(sal.base)} a month on ${esc(sal.structure)}, from ${esc(sal.from)}. The new salary applies from the date you choose.</p>` : ''}
+    ${fieldF('Salary structure', selF('structure', structs, '', sal ? sal.structure : structs[0]))}
+    ${fieldF('Monthly base salary (₹)', `<input name="base" type="number" min="1" step="any" required value="${sal ? sal.base : ''}">`)}
+    <p class="muted" id="sal-year"></p>
+    ${fieldF('Applies from', `<input name="from" type="date" required value="${from}" ${p.joined ? `min="${esc(p.joined)}"` : ''}>`)}
+    <div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Save</button></div></form>`);
+  const f = $('#salform'), yr = () => { $('#sal-year').textContent = +f.base.value > 0 ? `Annual base ${money(f.base.value * 12)}` : ''; };
+  f.base.addEventListener('input', yr); yr();
+  f.onsubmit = async e => {
+    e.preventDefault(); const b = f.querySelector('.btn.pri'); b.disabled = true;
+    try { await HuptleAPI.post('/api/v1/comp', {employee: id, ...Object.fromEntries(new FormData(f))}); S.comp = await HuptleAPI.get('/api/v1/comp'); close(); refresh(); toast(`Salary saved for ${p.name}`); }
+    catch (err) { b.disabled = false; toast(err.message); }
   };
 };
 const closed = new Set();
@@ -87,17 +145,63 @@ const tree = id => { const p = person(id), kids = reports(id), shut = closed.has
   return `<li><div class="org-node ${p.mgr ? '' : 'top'}"><button class="org-card" data-act="profile" data-arg="${esc(id)}">${who(p.name,p.role)}<span class="org-dept">${esc(p.dept)}${kids.length ? ` · ${under(id)} in team` : ''}</span></button>
     ${kids.length ? `<button class="org-tog" data-act="tree" data-arg="${esc(id)}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} reports of ${esc(p.name)}">${shut ? '+' + kids.length : '−'}</button>` : ''}</div>
     ${kids.length && !shut ? `<ul class="${stacked ? 'stack' : ''}">${kids.map(k => tree(k.id)).join('')}</ul>` : ''}</li>`; };
-A['tree-all'] = mode => { closed.clear(); if (mode === 'shut') staff().filter(p => p.mgr && reports(p.id).length).forEach(p => closed.add(p.id)); refresh(); };
+/* NUI-59: "Collapse all" closes every team, top level included, so it works for flat organisations too; a large
+   organisation opens with two levels showing; zoom out or fit the chart to the screen */
+A['tree-all'] = mode => { closed.clear(); if (mode === 'shut') staff().filter(p => reports(p.id).length).forEach(p => closed.add(p.id)); refresh(); };
+let orgZoom = 1, orgReady = false;
+const orgStart = () => { if (orgReady || !staff().length) return; orgReady = true; if (staff().length > 12) staff().filter(p => p.mgr && reports(p.id).length).forEach(p => closed.add(p.id)); };
+const setZoom = z => { orgZoom = Math.round(Math.min(1.5, Math.max(0.3, z)) * 100) / 100; const box = $('.org'); if (box) box.style.setProperty('--z', orgZoom); const l = $('#org-z'); if (l) l.textContent = Math.round(orgZoom * 100) + '%'; };
+A['org-zoom'] = v => {
+  if (v !== 'fit') return setZoom(orgZoom + (v === 'in' ? 0.1 : -0.1));
+  const box = $('.org'), ul = box && box.firstElementChild; if (!ul) return;
+  setZoom(1); /* measure at full size, then shrink to fit */
+  const natural = [...ul.children].reduce((w, li) => w + li.offsetWidth, 0);
+  setZoom(natural ? Math.min(1, (box.clientWidth - 12) / natural) : 1);
+};
 A.tree = id => { closed.has(id) ? closed.delete(id) : closed.add(id); refresh(); };
 let letter = {type:'Experience letter', emp:null};
-/* NUI-2: letters use the live employee record; company name comes from the employee's company */
+/* NUI-59: letters are templates with placeholders. Each company can change the wording of a letter or add its own
+   letter types (kept on the Huptle server per company, as "letter" records); otherwise the standard wording is used. */
+const LETTER_DEFAULTS = {
+  'Experience letter': `{company}\n\nDate: {date}\n\nEXPERIENCE LETTER\n\nTo whom it may concern,\n\nThis is to certify that {name} (Employee ID {id}) has been working with {company} since {joining_date} as {designation} in the {department} department, based at our {location} office.\n\nDuring this time {first_name} has shown dedication and professionalism, and has been a valued member of the team.\n\nThis letter is issued at the request of the employee.\n\nFor {company},\n\n\nAuthorised signatory`,
+  'Salary certificate': `{company}\n\nDate: {date}\n\nSALARY CERTIFICATE\n\nTo whom it may concern,\n\nThis is to certify that {name} (Employee ID {id}) is employed with {company} as {designation} in the {department} department since {joining_date}.\n\nSalary details:\nMonthly base salary: {monthly_salary}\nAnnual base salary: {annual_salary}\n\nThis certificate is issued at the request of the employee for official purposes, without any liability on the part of the company.\n\nFor {company},\n\n\nAuthorised signatory`,
+  'Address proof letter': `{company}\n\nDate: {date}\n\nADDRESS PROOF LETTER\n\nTo whom it may concern,\n\nThis is to confirm that {name} (Employee ID {id}) is employed with {company} as {designation} and works from our {location} office since {joining_date}.\n\nThis letter is issued at the request of the employee.\n\nFor {company},\n\n\nAuthorised signatory`,
+  'Employment verification letter': `{company}\n\nDate: {date}\n\nEMPLOYMENT VERIFICATION\n\nTo whom it may concern,\n\nThis is to confirm that {name} (Employee ID {id}) is currently employed with {company}.\n\nDesignation: {designation}\nDepartment: {department}\nDate of joining: {joining_date}\nWork location: {location}\nReporting manager: {manager}\nWork email: {work_email}\n\nFor any further verification, please contact the HR team.\n\nFor {company},\n\n\nAuthorised signatory`,
+  'No objection certificate': `{company}\n\nDate: {date}\n\nNO OBJECTION CERTIFICATE\n\nTo whom it may concern,\n\nThis is to certify that {name} (Employee ID {id}) is employed with {company} as {designation} since {joining_date}.\n\nThe company has no objection to {first_name} [state the purpose, for example travelling abroad for personal reasons from ___ to ___]. {first_name} will continue in employment with us on return.\n\nFor {company},\n\n\nAuthorised signatory`,
+};
+const LETTER_FIELDS = [['name','Full name'],['first_name','First name'],['id','Employee ID'],['designation','Designation'],['department','Department'],['location','Work location'],['company','Company'],['date','Today\'s date'],['joining_date','Date of joining'],['manager','Reporting manager'],['work_email','Work email'],['monthly_salary','Monthly base salary'],['annual_salary','Annual base salary']];
+const savedLetters = () => ((S.dev && S.dev.letter) || []);
+const letterTypes = () => [...new Set([...Object.keys(LETTER_DEFAULTS), ...savedLetters().map(r => r.type)])];
+const letterTemplate = type => (savedLetters().find(r => r.type === type) || {}).body || LETTER_DEFAULTS[type] || '';
+const longDate = d => d ? new Date(String(d).slice(0, 10) + 'T00:00Z').toLocaleDateString('en-GB', {day:'numeric', month:'long', year:'numeric', timeZone:'UTC'}) : '';
+const letterValues = p => { const sal = salaryOf(p.id);
+  return {name: p.name, first_name: String(p.name || '').split(' ')[0], id: p.id, designation: p.role, department: p.dept === 'No department' ? '' : p.dept, location: p.loc,
+    company: p.company || (S.live && S.live.user && S.live.user.company) || '', date: longDate(new Date().toISOString()), joining_date: longDate(p.joined), manager: p.mgr ? person(p.mgr).name : '',
+    work_email: p.email, monthly_salary: sal ? money(sal.base) : '', annual_salary: sal ? money(sal.base * 12) : ''}; };
+const fillLetter = (tpl, p) => { const v = letterValues(p), label = Object.fromEntries(LETTER_FIELDS);
+  return tpl.replace(/\{(\w+)\}/g, (m, k) => k in v ? (v[k] || `[${label[k].toLowerCase()} not set]`) : m); };
 const letterText = () => { if (!staff().some(x => x.id === letter.emp)) letter.emp = staff()[0]?.id; if (!letter.emp) return 'No employees loaded yet.';
-  const p = person(letter.emp), d = new Date().toLocaleDateString('en-GB'), co = p.company || 'Huptle';
-  const body = {'Experience letter':`This is to certify that ${p.name} (${p.id}) is employed with us as ${p.role} in the ${p.dept} department, based in ${p.loc}.`,
-    'Salary certificate':`This is to certify that ${p.name} (${p.id}), ${p.role}, draws a gross monthly salary of ${p.pay ? money(p.pay) : '[salary not connected yet]'}.`,
-    'Address proof letter':`This is to confirm that ${p.name} (${p.id}) works from our ${p.loc} location as ${p.role}.`}[letter.type];
-  return `${co}\n\nDate: ${d}\n\n${letter.type.toUpperCase()}\n\nTo whom it may concern,\n\n${body}\n\nThis letter is issued on request.\n\nFor ${co},\n\n\nAuthorised signatory`; };
-I['letter-type'] = v => { letter.type = v; $('#letter').textContent = letterText(); };
+  if (!letterTypes().includes(letter.type)) letter.type = 'Experience letter';
+  return fillLetter(letterTemplate(letter.type), person(letter.emp)); };
+const letterPost = body => HuptleAPI.post('/api/v1/develop', body).then(async r => { try { S.dev = await HuptleAPI.get('/api/v1/develop'); } catch (e) { /* keep the old list */ } return r; });
+/* edit the wording of a letter type, or add a new one (type = '' for a new type) */
+A['letter-tpl'] = type => {
+  const saved = savedLetters().find(r => r.type === type), isNew = !type;
+  open(`<h2>${isNew ? 'New letter type' : 'Edit template · ' + esc(type)}</h2><form id="tplform">
+    ${isNew ? fieldF('Letter name', '<input name="type" required maxlength="80" placeholder="e.g. Internship completion letter">') : ''}
+    ${fieldF('Letter text', `<textarea name="body" rows="16" required maxlength="4000" style="font:13px/1.55 var(--mono, monospace)">${esc(isNew ? LETTER_DEFAULTS['Experience letter'] : letterTemplate(type))}</textarea>`)}
+    <p class="muted" style="font-size:12.5px">Placeholders filled in for each employee: ${LETTER_FIELDS.map(([k, l]) => `<code title="${esc(l)}">{${k}}</code>`).join(' ')}</p>
+    <div class="foot">${saved && LETTER_DEFAULTS[type] ? btn('Use standard text','letter-tpl-reset',saved.id) : ''}${saved && !LETTER_DEFAULTS[type] ? btn('Delete letter type','letter-tpl-reset',saved.id) : ''}<button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Save</button></div></form>`);
+  $('#tplform').onsubmit = async e => {
+    e.preventDefault(); const fd = Object.fromEntries(new FormData(e.target)), t = isNew ? String(fd.type || '').trim() : type;
+    if (isNew && letterTypes().some(x => x.toLowerCase() === t.toLowerCase())) return toast('A letter with this name already exists');
+    const b = e.target.querySelector('.btn.pri'); b.disabled = true;
+    try { await letterPost({action: 'save', kind: 'letter', id: saved ? saved.id : '', data: {type: t, body: fd.body}}); letter.type = t; close(); refresh(); toast('Letter template saved'); }
+    catch (err) { b.disabled = false; toast(err.message); }
+  };
+};
+A['letter-tpl-reset'] = async id => { try { await letterPost({action: 'remove', id}); close(); refresh(); toast('Template removed'); } catch (err) { toast(err.message); } };
+I['letter-type'] = v => { letter.type = v; $('#letter').textContent = letterText(); const e = document.querySelector('[data-act=letter-tpl][data-arg]:not([data-arg=""])'); if (e) e.dataset.arg = v; };
 I['letter-emp'] = v => { letter.emp = v; $('#letter').textContent = letterText(); };
 A['letter-for'] = id => { letter.emp = id; close(); HX.go('core', 2); };
 A['letter-copy'] = () => navigator.clipboard?.writeText(letterText()).then(() => toast('Letter copied'), () => toast('Could not copy'));
@@ -111,9 +215,9 @@ register({id:'core', group:'People', icon:'users', title:'Core HR', desc:'Employ
   actions: () => btn('+ Add employee','emp-new','','pri'),
   tabs:[
   ['Directory', () => liveErr() || card('Employees', `<div class="toolbar"><input data-in="emp-q" value="${esc(ui.q)}" placeholder="Search name, role, city" aria-label="Search employees"><select data-in="emp-dept" aria-label="Department">${['All',...new Set(staff().map(p => p.dept))].map(d => `<option ${d===ui.dept?'selected':''}>${esc(d)}</option>`).join('')}</select></div><div id="emp-rows">${rows()}</div>`, staff().length + ' people')],
-  ['Org chart', () => liveErr() || card('Reporting structure', `<div class="toolbar">${btn('Expand all','tree-all','open','sm')}${btn('Collapse teams','tree-all','shut','sm')}<span class="muted">Select a person to open their record</span></div>
-    <div class="org"><ul>${staff().filter(p => !p.mgr).map(p => tree(p.id)).join('')}</ul></div>`, `${staff().length} people`)],
-  ['Letters', () => liveErr() || `<div class="grid g2">${card('Generate a letter', `<label class="f">Letter type<select data-in="letter-type">${['Experience letter','Salary certificate','Address proof letter'].map(t => `<option ${t===letter.type?'selected':''}>${t}</option>`).join('')}</select></label><label class="f">Employee<select data-in="letter-emp">${staff().map(p => `<option value="${esc(p.id)}" ${p.id===letter.emp?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>${btn('Copy text','letter-copy')}${btn('Print / save as PDF','letter-print','','pri')}`)}<div class="letter" id="letter">${esc(letterText())}</div></div>`],
+  ['Org chart', () => (orgStart(), liveErr() || card('Reporting structure', `<div class="toolbar">${btn('Expand all','tree-all','open','sm')}${btn('Collapse all','tree-all','shut','sm')}<span class="org-zoom">${btn('−','org-zoom','out','sm')}<b id="org-z">${Math.round(orgZoom * 100)}%</b>${btn('+','org-zoom','in','sm')}${btn('Fit to screen','org-zoom','fit','sm')}</span><span class="muted">Select a person to open their record</span></div>
+    <div class="org" style="--z:${orgZoom}"><ul>${staff().filter(p => !p.mgr).map(p => tree(p.id)).join('')}</ul></div>`, `${staff().length} people`))],
+  ['Letters', () => liveErr() || `<div class="grid g2">${card('Generate a letter', `<label class="f">Letter type<select data-in="letter-type">${letterTypes().map(t => `<option ${t===letter.type?'selected':''}>${esc(t)}</option>`).join('')}</select></label><label class="f">Employee<select data-in="letter-emp">${staff().map(p => `<option value="${esc(p.id)}" ${p.id===letter.emp?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>${btn('Copy text','letter-copy')}${btn('Print / save as PDF','letter-print','','pri')}${mayDo('edit') ? `<p class="muted" style="margin-top:14px">Your company's wording: ${btn('Edit this template','letter-tpl',letter.type,'sm')}${btn('+ New letter type','letter-tpl','','sm')}</p>` : ''}`)}<div class="letter" id="letter">${esc(letterText())}</div></div>`],
   ['Policies and SOPs', () => card('Documents', table(['Document','Type','Version','Your status'], S.policies.map((p,i) => `<tr><td><b>${p[0]}</b></td><td>${pill(p[1])}</td><td>${p[2]}</td><td>${p[3] ? pill('Acknowledged','good') : btn('Acknowledge','policy-ack',i,'sm')}</td></tr>`)))],
 ]});
 

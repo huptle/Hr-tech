@@ -202,8 +202,8 @@ td.gap{background:var(--bad-bg);font-weight:600}
 
 /* organisation chart: top-down tree */
 .org{overflow-x:auto;padding:8px 2px 14px;--wire:#b9c2dc}
-.org ul{list-style:none;margin:0;padding:0;display:flex;justify-content:center;align-items:flex-start;position:relative}
-.org>ul{width:max-content;min-width:100%}
+.org ul{list-style:none;margin:0;padding:0;display:flex;justify-content:safe center;align-items:flex-start;position:relative}
+.org>ul{width:max-content;min-width:100%;zoom:var(--z,1)} /* NUI-59: zoom */
 .org li{display:flex;flex-direction:column;align-items:center;position:relative;padding:22px 7px 0}
 .org>ul>li{padding-top:0}
 .org ul ul::before{content:"";position:absolute;top:0;left:50%;height:0}
@@ -249,3 +249,19 @@ td.gap{background:var(--bad-bg);font-weight:600}
   .org ul ul>li::after{content:"";display:block;position:absolute;left:10px;top:46px;width:12px;height:0;border:0;border-top:1.5px solid var(--wire);border-radius:0}
   .org ul.stack{width:auto}
 }
+
+/* NUI-59: work mode row in the profile drawer */
+.nui-wm{flex-wrap:wrap;row-gap:2px}
+.nui-wm select{width:auto;min-width:128px;flex:0 0 auto;padding:6px 10px}
+.nui-wm-note{flex-basis:100%;font-size:12px;line-height:1.35}
+/* NUI-59: org chart zoom controls */
+.org-zoom{display:inline-flex;align-items:center;gap:4px;margin:0 6px}
+.org-zoom b{min-width:44px;text-align:center;font:500 12px var(--mono,monospace)}
+/* NUI-59: add-employee form in two columns, date of birth as day / month / year */
+.empform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+.empform .span2,.empform .foot{grid-column:1 / -1}
+.empform small.muted{display:block;font-size:12px;margin-top:4px;font-weight:400}
+.dob{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:6px}
+.dob select{padding-left:8px;padding-right:4px}
+.modal:has(.empform){width:min(640px,calc(100% - 28px))}
+@media (max-width:640px){.empform{grid-template-columns:minmax(0,1fr)}}

@@ -126,8 +126,9 @@ A.profile = id => {
   const mode = (S.att.workModes || {})[id] || (id === S.me ? S.att.workMode : '') || 'On-site';
   const edit = HX.can && HX.can('edit');
   d.querySelector('.nui-wm')?.remove();
-  const html = `<div class="row nui-wm"><span class="grow">Work mode<small class="muted">Only Remote employees clock in on Huptle</small></span>${edit
-    ? `<select data-in="work-mode" data-id="${esc(id)}" aria-label="Work mode">${['On-site','Hybrid','Remote'].map(m => `<option ${m === mode ? 'selected' : ''}>${m}</option>`).join('')}</select>` : `<b>${esc(mode)}</b>`}</div>`;
+  /* NUI-59: label and value on one line like the other rows, the note on its own line underneath */
+  const html = `<div class="row nui-wm"><span class="grow muted">Work mode</span>${edit
+    ? `<select data-in="work-mode" data-id="${esc(id)}" aria-label="Work mode">${['On-site','Hybrid','Remote'].map(m => `<option ${m === mode ? 'selected' : ''}>${m}</option>`).join('')}</select>` : `<b>${esc(mode)}</b>`}<small class="muted nui-wm-note">Only Remote employees clock in on Huptle</small></div>`;
   const anchor = d.querySelector('.row'); if (anchor) anchor.insertAdjacentHTML('beforebegin', html); else d.insertAdjacentHTML('beforeend', html);
 };
 HX.inputs['work-mode'] = async (v, el, type) => {
